@@ -18,11 +18,12 @@ public class QuestServiceImpl implements QuestService {
 
     @Override
     public List<Quest> findAll() {
-        return repository.findByDeletedAtIsNull();
+        return repository.findByDeletedAtIsNull().stream().filter(q -> !com.histar.be.quest.narrative.WorldProofRules.internalQuest(q.getId())).toList();
     }
 
     @Override
     public Quest findById(UUID id) {
+        if (com.histar.be.quest.narrative.WorldProofRules.internalQuest(id)) throw new ResourceNotFoundException("Internal quest");
         return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Quest not found: " + id));
     }

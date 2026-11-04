@@ -67,6 +67,7 @@ public class NarrativeInvestigationService {
 
     @Transactional(readOnly = true)
     public NarrativeInvestigationResponse forQuest(UUID questId) {
+        rejectInternalLegacyRoute(questId);
         if (versionRepository == null) {
             NarrativeInvestigation investigation = repository.findByQuestIdAndEnabledTrue(questId)
                     .orElseThrow(() -> new ResourceNotFoundException("Narrative investigation not found"));
@@ -113,6 +114,7 @@ public class NarrativeInvestigationService {
 
     @Transactional
     public NarrativeProgressResponse progress(UUID userId, UUID questId) {
+        rejectInternalLegacyRoute(questId);
         if (versionRepository == null) {
             NarrativeInvestigationResponse investigation = forQuest(questId);
             NarrativeInvestigation entity = repository.findByQuestIdAndEnabledTrue(questId).orElseThrow();
@@ -138,6 +140,7 @@ public class NarrativeInvestigationService {
 
     @Transactional
     public NarrativeProgressResponse act(UUID userId, UUID questId, NarrativeActionRequest request) {
+        rejectInternalLegacyRoute(questId);
         // Lock a parent row that always exists. Locking only progress leaves a first-action
         // race when no progress row has been created yet.
         profileRepository.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("Profile not found"));
@@ -205,6 +208,52 @@ public class NarrativeInvestigationService {
         return act(userId, questId, new NarrativeActionRequest(
                 NarrativeActionType.RECORD_CHAT_INTERACTION, nodeCode, null, version));
     }
+    private static void rejectInternalLegacyRoute(UUID questId) {
+        if (WorldProofRules.internalQuest(questId)) throw new ResourceNotFoundException("Internal structured content is not available through legacy routes");
+    }
+
+    /** Internal adapter: reuses the narrative fact row; never converts a Discovery view to proof. */
+    @Transactional(readOnly = true)
+    public boolean worldContentInstalled(UUID questId) {
+        if (!WorldProofRules.internalQuest(questId)) throw new BusinessRuleException("WORLD_RELEASE_CANNOT_BIND");
+        return repository.findByQuestId(questId).isPresent();
+    }
+
+    @Transactional(readOnly = true)
+    public Set<String> worldFacts(UUID userId, UUID questId, int boundVersion) {
+        var parent = worldBinding(questId, boundVersion);
+        return progressRepository.findByUserIdAndInvestigationId(userId, parent.getId()).map(row -> {
+            if (!Objects.equals(row.getInvestigationVersion(), boundVersion)) throw new BusinessRuleException("WORLD_RELEASE_CANNOT_BIND");
+            return Set.copyOf(read(row).evidenceCodes());
+        }).orElse(Set.of());
+    }
+
+    @Transactional
+    public Set<String> applyWorldInteraction(UUID userId, UUID questId, int boundVersion, String action, String target, Map<String,Object> payload) {
+        profileRepository.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("Profile not found"));
+        var parent = worldBinding(questId, boundVersion);
+        var row = progressRepository.findWithLockByUserIdAndInvestigationId(userId, parent.getId())
+                .orElseGet(() -> UserNarrativeInvestigationProgress.builder().userId(userId).investigationId(parent.getId()).build());
+        if (row.getId()!=null && !Objects.equals(row.getInvestigationVersion(), boundVersion)) throw new BusinessRuleException("WORLD_RELEASE_CANNOT_BIND");
+        var state = row.getId()==null ? NarrativeProgressState.start(boundVersion, WorldProofRules.startNode(questId)) : read(row);
+        String leaf = new WorldProofRules().confirm(WorldProofRules.questCode(questId),state.evidenceCodes(),action,target,payload);
+        var evidence = new LinkedHashSet<>(state.evidenceCodes());evidence.add(leaf);
+        var visited = new LinkedHashSet<>(state.visitedNodeCodes());visited.add(leaf);
+        write(row,new NarrativeProgressState(boundVersion,visited,state.observationCodes(),state.chatNodeCodes(),evidence,null));
+        row.setUpdatedAt(java.time.Instant.now());progressRepository.save(row);
+        return Set.copyOf(evidence);
+    }
+
+    private NarrativeInvestigation worldBinding(UUID questId,int version) {
+        if(!WorldProofRules.internalQuest(questId)||version!=1) throw new BusinessRuleException("WORLD_RELEASE_CANNOT_BIND");
+        var parent=repository.findByQuestId(questId).orElseThrow(()->new ResourceNotFoundException("Internal slice content not installed"));
+        var pinned=versionRepository.findByInvestigationIdAndVersion(parent.getId(),version).orElseThrow(()->new BusinessRuleException("WORLD_RELEASE_CANNOT_BIND"));
+        try (var input=getClass().getResourceAsStream("/living-world/"+WorldProofRules.questCode(questId).toLowerCase(java.util.Locale.ROOT)+".json")) {
+            if(input==null || !objectMapper.readTree(pinned.getGraphJson()).equals(objectMapper.readTree(input))) throw new BusinessRuleException("WORLD_RELEASE_CANNOT_BIND");
+        } catch(java.io.IOException e) {throw new BusinessRuleException("WORLD_RELEASE_CANNOT_BIND");}
+        return parent;
+    }
+
     private NarrativeProgressState read(UserNarrativeInvestigationProgress row){
         if (row.getInvestigationVersion() != null && row.getVisitedNodeCodesJson() != null && row.getEvidenceCodesJson() != null) {
             try {

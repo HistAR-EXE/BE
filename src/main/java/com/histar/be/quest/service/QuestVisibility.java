@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 public class QuestVisibility {
 
     public boolean visible(Quest quest) {
-        return true;
+        return !com.histar.be.quest.narrative.WorldProofRules.internalQuest(quest.getId());
     }
 
     public boolean gameVisible(List<QuestStep> steps) {
