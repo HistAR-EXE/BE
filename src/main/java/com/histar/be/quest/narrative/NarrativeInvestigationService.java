@@ -236,7 +236,15 @@ public class NarrativeInvestigationService {
                 .orElseGet(() -> UserNarrativeInvestigationProgress.builder().userId(userId).investigationId(parent.getId()).build());
         if (row.getId()!=null && !Objects.equals(row.getInvestigationVersion(), boundVersion)) throw new BusinessRuleException("WORLD_RELEASE_CANNOT_BIND");
         var state = row.getId()==null ? NarrativeProgressState.start(boundVersion, WorldProofRules.startNode(questId)) : read(row);
-        String leaf = new WorldProofRules().confirm(WorldProofRules.questCode(questId),state.evidenceCodes(),action,target,payload);
+        var ruleFacts = new LinkedHashSet<>(state.evidenceCodes());
+        // Cross-quest prerequisites are read from pinned server rows, never from client payload claims.
+        if (WorldProofRules.SYNTHESIS_QUEST.equals(questId) || "REFLECT_KITCHEN_CARE".equals(action)) {
+            for (String code : List.of("Q1","Q2","Q3","Q4","Q5")) {
+                UUID prerequisite = WorldProofRules.questId(code);
+                if (worldContentInstalled(prerequisite)) ruleFacts.addAll(worldFacts(userId, prerequisite, boundVersion));
+            }
+        }
+        String leaf = new WorldProofRules().confirm(WorldProofRules.questCode(questId),ruleFacts,action,target,payload);
         var evidence = new LinkedHashSet<>(state.evidenceCodes());evidence.add(leaf);
         var visited = new LinkedHashSet<>(state.visitedNodeCodes());visited.add(leaf);
         write(row,new NarrativeProgressState(boundVersion,visited,state.observationCodes(),state.chatNodeCodes(),evidence,null));
