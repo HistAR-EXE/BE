@@ -57,7 +57,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/locations/*/secret-story")
                         .authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/billing/org/plans", "/api/billing/public-pricing")
+                        .requestMatchers(HttpMethod.GET, "/api/billing/org/plans", "/api/billing/public-pricing", "/api/feedback/featured")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/billing/b2b2c-inquiry")
                         .permitAll()
