@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS feedback_invitations (
+    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    tier VARCHAR(32) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, tier)
+);

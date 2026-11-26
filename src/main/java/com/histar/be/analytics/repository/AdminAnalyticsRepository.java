@@ -20,7 +20,7 @@ public interface AdminAnalyticsRepository extends JpaRepository<DiscoveryPoint, 
     List<Object[]> poiUnlockCounts(@Param("locationId") UUID locationId, @Param("from") Instant from, @Param("to") Instant to);
 
     @Query(value = """
-            SELECT dp.unlock_key, dp.name, COUNT(DISTINCT vs.user_id)
+            SELECT dp.unlock_key, dp.name, COUNT(DISTINCT CASE WHEN vse.visit_session_id IS NOT NULL THEN vs.user_id END)
             FROM discovery_points dp
             LEFT JOIN visit_sessions vs ON vs.location_id = dp.location_id
             LEFT JOIN visit_session_events vse ON vse.visit_session_id = vs.id AND vse.event_type = 'discovery'

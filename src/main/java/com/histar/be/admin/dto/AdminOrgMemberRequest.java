@@ -7,4 +7,5 @@ import jakarta.validation.constraints.Size;
 public record AdminOrgMemberRequest(
         @NotBlank @Email @Size(max = 255) String email,
         @Size(max = 120) String displayName,
-        Boolean sendCredentialsEmail) {}
+        Boolean sendCredentialsEmail,
+        @Size(max = 32) String orgRole) {}

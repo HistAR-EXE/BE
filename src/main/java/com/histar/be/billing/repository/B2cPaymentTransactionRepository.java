@@ -36,18 +36,18 @@ public interface B2cPaymentTransactionRepository extends JpaRepository<B2cPaymen
 
     @Query("""
             select count(t) from B2cPaymentTransaction t
-            where (:status is null or upper(t.status) = :status)
-              and (:from is null or coalesce(t.paidAt, t.createdAt) >= :from)
-              and (:to is null or coalesce(t.paidAt, t.createdAt) <= :to)
+            where upper(t.status) = coalesce(:status, upper(t.status))
+              and coalesce(t.paidAt, t.createdAt) >= coalesce(:from, t.paidAt, t.createdAt)
+              and coalesce(t.paidAt, t.createdAt) <= coalesce(:to, t.paidAt, t.createdAt)
             """)
     long countForAdminExport(
             @Param("status") String status, @Param("from") Instant from, @Param("to") Instant to);
 
     @Query("""
             select t from B2cPaymentTransaction t
-            where (:status is null or upper(t.status) = :status)
-              and (:from is null or coalesce(t.paidAt, t.createdAt) >= :from)
-              and (:to is null or coalesce(t.paidAt, t.createdAt) <= :to)
+            where upper(t.status) = coalesce(:status, upper(t.status))
+              and coalesce(t.paidAt, t.createdAt) >= coalesce(:from, t.paidAt, t.createdAt)
+              and coalesce(t.paidAt, t.createdAt) <= coalesce(:to, t.paidAt, t.createdAt)
             """)
     List<B2cPaymentTransaction> findForAdminExport(
             @Param("status") String status,
@@ -62,6 +62,12 @@ public interface B2cPaymentTransactionRepository extends JpaRepository<B2cPaymen
     @Query("select coalesce(sum(t.amountVnd), 0) from B2cPaymentTransaction t "
             + "where upper(t.status) = 'PAID' and t.paidAt is not null and t.paidAt >= :from and t.paidAt < :to")
     long sumPaidAmountBetween(@Param("from") Instant from, @Param("to") Instant to);
+
+    @Query("select coalesce(t.planType, 'PREMIUM'), coalesce(sum(t.amountVnd), 0) from B2cPaymentTransaction t "
+            + "where upper(t.status) = 'PAID' and t.paidAt is not null and t.paidAt >= :from and t.paidAt < :to "
+            + "group by coalesce(t.planType, 'PREMIUM')")
+    java.util.List<Object[]> sumPaidAmountGroupedByPlanTypeBetween(
+            @Param("from") Instant from, @Param("to") Instant to);
 
     long countByStatusIgnoreCaseAndPaidAtIsNotNullAndPaidAtBefore(String status, Instant before);
 }

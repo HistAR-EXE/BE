@@ -1,5 +1,5 @@
-﻿-- HistAR full local bootstrap SQL
--- Generated from schema, seed manifest, and Flyway migrations through V109.
+-- HistAR full local bootstrap SQL
+-- Generated from schema, seed manifest, and Flyway migrations through V112.
 -- Run only on a new, empty local database with psql -v ON_ERROR_STOP=1 -f.
 -- Do not run against shared, staging, or production databases.
 \set ON_ERROR_STOP on
@@ -10994,6 +10994,48 @@ ON CONFLICT DO NOTHING;
 
 -- END migration: V109__ensure_1975_portal_discovery_point.sql
 COMMIT;
+BEGIN;
+
+-- ============================================================================
+-- BEGIN migration: V110__internal_living_world_slice.sql
+-- Source: D:\FPT\SU26\EXE101\HistAR\BE\src\main\resources\db\migration\V110__internal_living_world_slice.sql
+-- ============================================================================
+-- Internal slice schema only. No legacy facts/rewards mutated. Content rows remain DRAFT / NOT_RELEASED.
+CREATE TABLE user_world_experience (id UUID PRIMARY KEY, user_id UUID NOT NULL REFERENCES profiles(id), world_id VARCHAR(255) NOT NULL, release_version INTEGER NOT NULL, revision BIGINT NOT NULL, mode VARCHAR(255) NOT NULL, checkpoint_json TEXT NOT NULL, presented_at TIMESTAMPTZ, resolved_at TIMESTAMPTZ, resolution VARCHAR(255), UNIQUE(user_id,world_id));
+CREATE TABLE world_action_receipts (id UUID PRIMARY KEY, user_id UUID NOT NULL REFERENCES profiles(id), action_id UUID NOT NULL, payload_hash VARCHAR(255) NOT NULL, result_json TEXT NOT NULL, UNIQUE(user_id,action_id));
+INSERT INTO quests(id,title,points_reward,required_order,steps_total,completion_trigger,track,sort_order,require_onsite_checkin,row_version) VALUES ('7f4c0000-0000-4000-8000-000000000002','INTERNAL - Q2 controlled reconstruction',0,0,0,'WORLD_STRUCTURED','ONLINE',999,false,0);
+INSERT INTO narrative_investigations(id,quest_id,version,enabled,graph_json,created_at,updated_at,review_status,approved_locales_json,rollout_state,row_version) VALUES ('7f4c0000-0000-4000-8000-000000000102','7f4c0000-0000-4000-8000-000000000002',1,false,'{"startNodeCode":"MS_INTERNAL_Q2","nodes":[{"code":"MS_INTERNAL_Q2","type":"OBSERVATION","choices":[],"rewardXp":0},{"code":"AIR_OPENING_INSPECTED","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"AIR_PASSAGE_INSPECTED","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"AIR_INTERIOR_INSPECTED","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"AIR_PATH_CORRECT","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"AIR_MEANING_CONFIRMED","type":"EVIDENCE","choices":[],"rewardXp":0}],"evidenceNodeCodes":["AIR_OPENING_INSPECTED","AIR_PASSAGE_INSPECTED","AIR_INTERIOR_INSPECTED","AIR_PATH_CORRECT","AIR_MEANING_CONFIRMED"],"outcomeNodeCodes":[],"sources":[]}',NOW(),NOW(),'DRAFT','[]','NOT_RELEASED',0);
+INSERT INTO narrative_investigation_versions(id,investigation_id,version,graph_json,review_status,approved_locales_json,open_draft,created_at,updated_at,revision) VALUES ('7f4c0000-0000-4000-8000-000000000202','7f4c0000-0000-4000-8000-000000000102',1,'{"startNodeCode":"MS_INTERNAL_Q2","nodes":[{"code":"MS_INTERNAL_Q2","type":"OBSERVATION","choices":[],"rewardXp":0},{"code":"AIR_OPENING_INSPECTED","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"AIR_PASSAGE_INSPECTED","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"AIR_INTERIOR_INSPECTED","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"AIR_PATH_CORRECT","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"AIR_MEANING_CONFIRMED","type":"EVIDENCE","choices":[],"rewardXp":0}],"evidenceNodeCodes":["AIR_OPENING_INSPECTED","AIR_PASSAGE_INSPECTED","AIR_INTERIOR_INSPECTED","AIR_PATH_CORRECT","AIR_MEANING_CONFIRMED"],"outcomeNodeCodes":[],"sources":[]}','DRAFT','[]',false,NOW(),NOW(),0);
+INSERT INTO quests(id,title,points_reward,required_order,steps_total,completion_trigger,track,sort_order,require_onsite_checkin,row_version) VALUES ('7f4c0000-0000-4000-8000-000000000003','INTERNAL - Q3 controlled reconstruction',0,0,0,'WORLD_STRUCTURED','ONLINE',999,false,0);
+INSERT INTO narrative_investigations(id,quest_id,version,enabled,graph_json,created_at,updated_at,review_status,approved_locales_json,rollout_state,row_version) VALUES ('7f4c0000-0000-4000-8000-000000000103','7f4c0000-0000-4000-8000-000000000003',1,false,'{"startNodeCode":"MS_INTERNAL_Q3","nodes":[{"code":"MS_INTERNAL_Q3","type":"OBSERVATION","choices":[],"rewardXp":0},{"code":"STRUCT_LAYER_1","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_LAYER_2","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_LAYER_3","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_LINK_12","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_LINK_23","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_MEANING_CONFIRMED","type":"EVIDENCE","choices":[],"rewardXp":0}],"evidenceNodeCodes":["STRUCT_LAYER_1","STRUCT_LAYER_2","STRUCT_LAYER_3","STRUCT_LINK_12","STRUCT_LINK_23","STRUCT_MEANING_CONFIRMED"],"outcomeNodeCodes":[],"sources":[]}',NOW(),NOW(),'DRAFT','[]','NOT_RELEASED',0);
+INSERT INTO narrative_investigation_versions(id,investigation_id,version,graph_json,review_status,approved_locales_json,open_draft,created_at,updated_at,revision) VALUES ('7f4c0000-0000-4000-8000-000000000203','7f4c0000-0000-4000-8000-000000000103',1,'{"startNodeCode":"MS_INTERNAL_Q3","nodes":[{"code":"MS_INTERNAL_Q3","type":"OBSERVATION","choices":[],"rewardXp":0},{"code":"STRUCT_LAYER_1","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_LAYER_2","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_LAYER_3","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_LINK_12","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_LINK_23","type":"EVIDENCE","choices":[],"rewardXp":0},{"code":"STRUCT_MEANING_CONFIRMED","type":"EVIDENCE","choices":[],"rewardXp":0}],"evidenceNodeCodes":["STRUCT_LAYER_1","STRUCT_LAYER_2","STRUCT_LAYER_3","STRUCT_LINK_12","STRUCT_LINK_23","STRUCT_MEANING_CONFIRMED"],"outcomeNodeCodes":[],"sources":[]}','DRAFT','[]',false,NOW(),NOW(),0);
+
+-- END migration: V110__internal_living_world_slice.sql
+COMMIT;
+BEGIN;
+
+-- ============================================================================
+-- BEGIN migration: V112__experience_feedback.sql
+-- Source: D:\FPT\SU26\EXE101\HistAR\BE\src\main\resources\db\migration\V112__experience_feedback.sql
+-- ============================================================================
+CREATE TABLE experience_feedback (
+    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    submission_id UUID NOT NULL,
+    tier VARCHAR(32) NOT NULL,
+    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    topics TEXT NOT NULL,
+    comment VARCHAR(300) NOT NULL,
+    public_consent BOOLEAN NOT NULL DEFAULT FALSE,
+    published BOOLEAN NOT NULL DEFAULT FALSE,
+    source VARCHAR(16) NOT NULL DEFAULT 'WEB',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, submission_id),
+    CHECK (NOT published OR (public_consent AND length(trim(comment)) > 0))
+);
+CREATE INDEX experience_feedback_created_idx ON experience_feedback (created_at DESC);
+
+-- END migration: V112__experience_feedback.sql
+COMMIT;
 
 -- ============================================================================
 -- BEGIN seed: 2026-10-15_admin_dashboard_revenue_demo.sql
@@ -11165,7 +11207,7 @@ COMMIT;
 -- END seed: 2026-10-15_admin_dashboard_revenue_demo.sql
 
 -- ============================================================================
--- Flyway baseline after full bootstrap: V109
+-- Flyway baseline after full bootstrap: V112
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS flyway_schema_history (
     installed_rank INTEGER NOT NULL,
@@ -11192,7 +11234,7 @@ INSERT INTO flyway_schema_history (
     installed_rank, version, description, type, script,
     checksum, installed_by, installed_on, execution_time, success
 ) VALUES (
-    1, '109', '<< Flyway Baseline >>', 'BASELINE', '<< Flyway Baseline >>',
+    1, '112', '<< Flyway Baseline >>', 'BASELINE', '<< Flyway Baseline >>',
     NULL, 'histar-full-bootstrap', NOW(), 0, TRUE
 );
 

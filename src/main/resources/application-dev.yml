@@ -1,0 +1,5 @@
+histar:
+  feedback:
+    include-demo: true
+server:
+  port: ${SERVER_PORT:8081}

@@ -38,18 +38,18 @@ public interface OrgPaymentTransactionRepository extends JpaRepository<OrgPaymen
 
     @Query("""
             select count(t) from OrgPaymentTransaction t
-            where (:status is null or upper(t.status) = :status)
-              and (:from is null or coalesce(t.paidAt, t.createdAt) >= :from)
-              and (:to is null or coalesce(t.paidAt, t.createdAt) <= :to)
+            where upper(t.status) = coalesce(:status, upper(t.status))
+              and coalesce(t.paidAt, t.createdAt) >= coalesce(:from, t.paidAt, t.createdAt)
+              and coalesce(t.paidAt, t.createdAt) <= coalesce(:to, t.paidAt, t.createdAt)
             """)
     long countForAdminExport(
             @Param("status") String status, @Param("from") Instant from, @Param("to") Instant to);
 
     @Query("""
             select t from OrgPaymentTransaction t
-            where (:status is null or upper(t.status) = :status)
-              and (:from is null or coalesce(t.paidAt, t.createdAt) >= :from)
-              and (:to is null or coalesce(t.paidAt, t.createdAt) <= :to)
+            where upper(t.status) = coalesce(:status, upper(t.status))
+              and coalesce(t.paidAt, t.createdAt) >= coalesce(:from, t.paidAt, t.createdAt)
+              and coalesce(t.paidAt, t.createdAt) <= coalesce(:to, t.paidAt, t.createdAt)
             """)
     java.util.List<OrgPaymentTransaction> findForAdminExport(
             @Param("status") String status,

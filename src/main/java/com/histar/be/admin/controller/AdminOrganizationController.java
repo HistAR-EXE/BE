@@ -16,6 +16,7 @@ import com.histar.be.admin.dto.OrgCertificateResponse;
 import com.histar.be.admin.dto.OrgContractRequest;
 import com.histar.be.admin.dto.OrgContractResponse;
 import com.histar.be.admin.dto.OrgCrmSyncResponse;
+import com.histar.be.admin.dto.UpdateAdminOrgMemberRoleRequest;
 import com.histar.be.admin.dto.UpdateAdminOrganizationRequest;
 import com.histar.be.admin.service.AdminOrgOpsService;
 import com.histar.be.admin.service.AdminOrganizationService;
@@ -86,6 +87,15 @@ public class AdminOrganizationController {
     public ApiResponse<AdminOrgMemberResponse> addMember(
             @PathVariable UUID id, @RequestBody @Valid AdminOrgMemberRequest request) {
         return ApiResponse.ok(adminOrganizationService.addMember(id, request));
+    }
+
+    @PatchMapping("/{id}/members/{userId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<String> updateMemberRole(
+            @PathVariable UUID id,
+            @PathVariable UUID userId,
+            @RequestBody @Valid UpdateAdminOrgMemberRoleRequest request) {
+        return ApiResponse.ok(adminOrganizationService.updateMemberRole(id, userId, request.orgRole()));
     }
 
     @GetMapping(value = "/{id}/roster/export.csv", produces = "text/csv")

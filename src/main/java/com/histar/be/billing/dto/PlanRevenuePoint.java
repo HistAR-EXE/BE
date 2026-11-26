@@ -10,6 +10,12 @@ public record PlanRevenuePoint(String plan, String description, long revenueVnd)
             return "Phân khúc hợp đồng";
         }
         String key = plan.toLowerCase();
+        if (key.contains("journey")) {
+            return "72 giờ, một di tích, không nâng Premium";
+        }
+        if (key.contains("premium")) {
+            return "Gói tháng cá nhân";
+        }
         if (key.contains("cá nhân") || key.contains("b2c")) {
             return "Quest vé lẻ & Plus";
         }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.histar.be.billing.dto.PlanRevenuePoint;
 import com.histar.be.billing.entity.B2cSubscription;
 import com.histar.be.billing.entity.OrgBillingSubscription;
 import com.histar.be.billing.repository.B2cPaymentTransactionRepository;
@@ -43,6 +44,10 @@ class AdminFinancialServiceTest {
         when(orgSubscriptions.findAllByIsActiveTrueAndEndDateGreaterThanEqual(any())).thenReturn(List.of());
         when(orgPayments.sumPaidAmountGroupedByPlanTypeBetween(any(), any()))
                 .thenReturn(List.<Object[]>of(new Object[] {"STANDARD", 15_000_000L}));
+        when(b2cPayments.sumPaidAmountGroupedByPlanTypeBetween(any(), any()))
+                .thenReturn(List.<Object[]>of(
+                        new Object[] {"JOURNEY_PASS", 29_000L},
+                        new Object[] {"PREMIUM", 79_000L}));
 
         var result = service(clock).overview(6);
 
@@ -52,7 +57,8 @@ class AdminFinancialServiceTest {
         assertThat(result.revenueTrend()).hasSize(6);
         assertThat(result.revenueTrend().get(5).b2cRevenue()).isEqualTo(490_000L);
         assertThat(result.revenueTrend().get(5).b2bRevenue()).isEqualTo(15_000_000L);
-        assertThat(result.planRevenue()).isNotEmpty();
+        assertThat(result.planRevenue()).extracting(PlanRevenuePoint::plan)
+                .contains("Journey Pass", "Premium cá nhân", "Gói Trường học (Edu)");
     }
 
     @Test
@@ -63,6 +69,7 @@ class AdminFinancialServiceTest {
         when(b2cSubscriptions.findAllByIsActiveTrueAndEndDateGreaterThanEqual(any())).thenReturn(List.of());
         when(orgSubscriptions.findAllByIsActiveTrueAndEndDateGreaterThanEqual(any())).thenReturn(List.of());
         when(orgPayments.sumPaidAmountGroupedByPlanTypeBetween(any(), any())).thenReturn(List.of());
+        when(b2cPayments.sumPaidAmountGroupedByPlanTypeBetween(any(), any())).thenReturn(List.of());
 
         var result = service(clock).overview(6);
 
@@ -87,6 +94,7 @@ class AdminFinancialServiceTest {
                         recurring("ONE_TIME", 8_000_000L, "SEPAY"),
                         recurring(null, null, "SEPAY")));
         when(orgPayments.sumPaidAmountGroupedByPlanTypeBetween(any(), any())).thenReturn(List.of());
+        when(b2cPayments.sumPaidAmountGroupedByPlanTypeBetween(any(), any())).thenReturn(List.of());
 
         var result = service(clock).overview(6);
 

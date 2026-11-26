@@ -28,7 +28,7 @@ $analyticsSeedScript = Join-Path $PSScriptRoot 'seed-admin-analytics.ps1'
 $auditIpMigration = Join-Path $migrationDir 'V73__admin_audit_client_ip_location_seed.sql'
 # Minimum Flyway version this bootstrap script knows how to verify end-to-end.
 # Keep this aligned with the latest migration-specific smoke checks below.
-$ExpectedMinFlywayVersion = 109
+$ExpectedMinFlywayVersion = 112
 
 $migrations = @(Get-ChildItem $migrationDir -Filter 'V*__*.sql' |
     Sort-Object { Get-FlywayMigrationSortKey $_.Name })
@@ -338,6 +338,11 @@ Write-Host 'V93 demo dataset lifecycle: ready.'
 # V94 deletes the legacy analytics seed inside the migration. A later local seed
 # may restore a fresh demo when -SkipAnalyticsSeed is not set.
 Write-Host 'V94 legacy analytics seed removal: ready.'
+
+$feedbackReady = @(& docker exec $Container psql -X -v ON_ERROR_STOP=1 -U $DbUser -d $Database -tAc "SELECT to_regclass('public.experience_feedback') IS NOT NULL AND to_regclass('public.experience_feedback_created_idx') IS NOT NULL;")
+if ($LASTEXITCODE -ne 0 -or ($feedbackReady -join '').Trim() -ne 't') {
+    throw "Bootstrap V$lastVersion is missing the V112 experience feedback table or index."
+}
 
 Write-Host "Bootstrap completed successfully: $Database is seeded and baselined at Flyway V$lastVersion ($lastMigrationName)."
 Write-Host "V70 organizations.ops_note ready; orgs with seeded ops note: $opsNoteSeeded."

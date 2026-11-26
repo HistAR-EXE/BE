@@ -115,9 +115,13 @@ public class AdminFinancialService {
 
     private List<PlanRevenuePoint> planRevenue(Instant from, Instant to) {
         Map<String, Long> buckets = new LinkedHashMap<>();
-        long b2c = b2cPayments.sumPaidAmountBetween(from, to);
-        if (b2c > 0) {
-            buckets.put("Gói Cá nhân (B2C)", b2c);
+        for (Object[] row : b2cPayments.sumPaidAmountGroupedByPlanTypeBetween(from, to)) {
+            String planType = row[0] == null ? "PREMIUM" : String.valueOf(row[0]);
+            long amount = row[1] instanceof Number number ? number.longValue() : 0L;
+            if (amount <= 0) {
+                continue;
+            }
+            buckets.merge(labelForB2cPlan(planType), amount, Long::sum);
         }
         for (Object[] row : orgPayments.sumPaidAmountGroupedByPlanTypeBetween(from, to)) {
             String planType = row[0] == null ? "UNKNOWN" : String.valueOf(row[0]);
@@ -136,6 +140,14 @@ public class AdminFinancialService {
                     entry.getValue()));
         }
         return points;
+    }
+
+    private String labelForB2cPlan(String planType) {
+        String key = planType == null ? "" : planType.trim().toUpperCase(Locale.ROOT);
+        if (key.contains("JOURNEY")) {
+            return "Journey Pass";
+        }
+        return "Premium cá nhân";
     }
 
     private String labelForOrgPlan(String planType) {

@@ -21,6 +21,7 @@ import com.histar.be.organization.dto.OrgInviteCodeResponse;
 import com.histar.be.organization.dto.OrgRosterMemberResponse;
 import com.histar.be.organization.entity.OrgSubscription;
 import com.histar.be.organization.entity.Organization;
+import com.histar.be.organization.entity.OrganizationMember;
 import com.histar.be.organization.repository.OrganizationMemberRepository;
 import com.histar.be.organization.repository.OrganizationRepository;
 import com.histar.be.organization.service.OrgInviteService;
@@ -197,7 +198,64 @@ public class AdminOrganizationService {
         organizationRepository
                 .findById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization not found: " + orgId));
-        return provisionMember(orgId, request.email(), request.displayName(), request.sendCredentialsEmail());
+        AdminOrgMemberResponse created = provisionMember(
+                orgId, request.email(), request.displayName(), request.sendCredentialsEmail());
+        if (request.orgRole() != null && !request.orgRole().isBlank()) {
+            applyOrgRole(orgId, created.userId(), normalizeOrgRole(request.orgRole()));
+        }
+        return created;
+    }
+
+    @Transactional
+    public String updateMemberRole(UUID orgId, UUID userId, String orgRole) {
+        UUID actorId = requireActor();
+        organizationRepository
+                .findById(orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization not found: " + orgId));
+        String role = applyOrgRole(orgId, userId, normalizeOrgRole(orgRole));
+        audit.append(new AdminAuditCommand(
+                actorId,
+                "ORGANIZATION",
+                orgId,
+                "ORG_MEMBER_ROLE_UPDATED",
+                null,
+                null,
+                "Admin đổi vai trò thành viên",
+                null,
+                Map.of("userId", userId.toString(), "orgRole", role)));
+        return role;
+    }
+
+    private String normalizeOrgRole(String raw) {
+        String role = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (!role.equals("student") && !role.equals("teacher") && !role.equals("admin")) {
+            throw new BusinessRuleException("Vai trò chỉ nhận student, teacher hoặc admin");
+        }
+        return role;
+    }
+
+    private String applyOrgRole(UUID orgId, UUID userId, String role) {
+        OrganizationMember member = organizationMemberRepository
+                .findByOrganizationIdAndUserId(orgId, userId)
+                .orElseThrow(() -> new BusinessRuleException("Thành viên không thuộc tổ chức này"));
+        if ("owner".equalsIgnoreCase(member.getOrgRole())) {
+            throw new BusinessRuleException("Không đổi vai trò chủ tổ chức bằng thao tác này");
+        }
+        Profile profile = profileRepository
+                .findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if ("ADMIN".equalsIgnoreCase(profile.getRole())) {
+            throw new BusinessRuleException("Không đổi vai trò tài khoản quản trị nền tảng");
+        }
+        member.setOrgRole(role);
+        organizationMemberRepository.save(member);
+        if ("teacher".equals(role)) {
+            profile.setRole(UserRole.TEACHER.name());
+        } else if (UserRole.TEACHER.name().equalsIgnoreCase(profile.getRole())) {
+            profile.setRole(UserRole.ORG_MEMBER.name());
+        }
+        profileRepository.save(profile);
+        return role;
     }
 
     @Transactional(readOnly = true)
