@@ -1,5 +1,5 @@
 -- HistAR full local bootstrap SQL
--- Generated from schema, seed manifest, and Flyway migrations through V112.
+-- Generated from schema, seed manifest, and Flyway migrations through V115.
 -- Run only on a new, empty local database with psql -v ON_ERROR_STOP=1 -f.
 -- Do not run against shared, staging, or production databases.
 \set ON_ERROR_STOP on
@@ -11036,6 +11036,41 @@ CREATE INDEX experience_feedback_created_idx ON experience_feedback (created_at 
 
 -- END migration: V112__experience_feedback.sql
 COMMIT;
+BEGIN;
+
+-- ============================================================================
+-- BEGIN migration: V113__feedback_public_author.sql
+-- Source: D:\FPT\SU26\EXE101\HistAR\BE\src\main\resources\db\migration\V113__feedback_public_author.sql
+-- ============================================================================
+ALTER TABLE experience_feedback ADD COLUMN IF NOT EXISTS public_author_name text;
+
+-- END migration: V113__feedback_public_author.sql
+COMMIT;
+BEGIN;
+
+-- ============================================================================
+-- BEGIN migration: V114__feedback_photos.sql
+-- Source: D:\FPT\SU26\EXE101\HistAR\BE\src\main\resources\db\migration\V114__feedback_photos.sql
+-- ============================================================================
+ALTER TABLE experience_feedback ADD COLUMN IF NOT EXISTS public_avatar text, ADD COLUMN IF NOT EXISTS photos text NOT NULL DEFAULT '';
+
+-- END migration: V114__feedback_photos.sql
+COMMIT;
+BEGIN;
+
+-- ============================================================================
+-- BEGIN migration: V115__feedback_invitations.sql
+-- Source: D:\FPT\SU26\EXE101\HistAR\BE\src\main\resources\db\migration\V115__feedback_invitations.sql
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS feedback_invitations (
+    user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    tier VARCHAR(32) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, tier)
+);
+
+-- END migration: V115__feedback_invitations.sql
+COMMIT;
 
 -- ============================================================================
 -- BEGIN seed: 2026-10-15_admin_dashboard_revenue_demo.sql
@@ -11207,7 +11242,7 @@ COMMIT;
 -- END seed: 2026-10-15_admin_dashboard_revenue_demo.sql
 
 -- ============================================================================
--- Flyway baseline after full bootstrap: V112
+-- Flyway baseline after full bootstrap: V115
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS flyway_schema_history (
     installed_rank INTEGER NOT NULL,
@@ -11234,7 +11269,7 @@ INSERT INTO flyway_schema_history (
     installed_rank, version, description, type, script,
     checksum, installed_by, installed_on, execution_time, success
 ) VALUES (
-    1, '112', '<< Flyway Baseline >>', 'BASELINE', '<< Flyway Baseline >>',
+    1, '115', '<< Flyway Baseline >>', 'BASELINE', '<< Flyway Baseline >>',
     NULL, 'histar-full-bootstrap', NOW(), 0, TRUE
 );
 
