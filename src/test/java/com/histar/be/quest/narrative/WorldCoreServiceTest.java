@@ -1,10 +1,13 @@
 package com.histar.be.quest.narrative;
 
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.jdbc.core.JdbcTemplate;
+import com.histar.be.common.exception.NarrativeConflictException;
 import com.histar.be.profile.repository.ProfileRepository;
 import com.histar.be.profile.entity.Profile;
 import java.time.Instant;
@@ -55,6 +58,89 @@ class WorldCoreServiceTest {
   assertTrue(((Collection<?>)world.state(user).get("facts")).isEmpty());
   assertThrows(RuntimeException.class,()->send("COMPLETE_ACTIVITY","A15_CARE",Map.of()));
   assertEquals(17,profiles.findById(user).orElseThrow().getTotalPoints());
+ }
+ @Test void allEighteenCheckpointZonesPersistWithoutGrantingProgressOrRewards(){
+  var zones=List.of("S0","S1","S2","S3","S4","S5","L1-A","L1-B","L1-C","L1-D","L2-A","L2-B","L2-C","L2-D","L3-A","L3-B","L3-C","L3-D");
+  assertEquals(18,new HashSet<>(zones).size());
+  for(var zone:zones){
+   var state=send("SAVE_CHECKPOINT",zone,Map.of());
+   assertEquals(zone,((Map<?,?>)state.get("checkpoint")).get("zone"),zone);
+   assertEquals(0,((Number)state.get("rewardDelta")).intValue(),zone);
+   assertPresentationOnly(state);
+  }
+  assertEquals(19L,revision());
+  assertEquals(19,receiptCount());
+ }
+ @ParameterizedTest(name="{0} requires {1} and replays once")
+ @CsvSource({
+  "A02_SMOKE,A02_PREPARE", "A03_SPREAD,A03_BATTER", "A05_WEAVE,A05_STRIPS",
+  "A06_BASKET,A06_DIG", "A07_CHORUS,A07_WATCH", "A09_FAREWELL,A09_LISTEN",
+  "A10_CHANT,A10_LISTEN", "A11_CONNECT,A11_BROWSE", "A12_STRAP,A12_SOLE",
+  "A13_REST,A13_BELONGINGS", "A14_SHARE,A14_WATER", "A15_CARE,A15_CLOTH",
+  "L2B_LETTER,L2B_RECORDS"
+ })
+ void activityPrerequisitesAreDurableAndCannotBeForgedByPayload(String target,String prerequisite){
+  long before=revision();int receiptsBefore=receiptCount();
+  var request=new WorldActionRequest(UUID.randomUUID(),1,before,"COMPLETE_ACTIVITY",target,
+   Map.of("activities",List.of(prerequisite),"facts",List.of("MS_SYNTHESIS_COMPLETE"),"rewardDelta",100));
+  var rejected=assertThrows(com.histar.be.common.exception.BusinessRuleException.class,()->world.act(user,request));
+  assertEquals("DEPENDENCY_MISSING",rejected.getMessage());
+  assertEquals(before,revision());assertEquals(receiptsBefore,receiptCount());
+  assertTrue(((Collection<?>)world.state(user).get("activities")).isEmpty());
+  assertPresentationOnly(world.state(user));
+  send("COMPLETE_ACTIVITY",prerequisite,Map.of());
+  // A previously rejected action has no receipt and must still obey revision checks.
+  assertThrows(NarrativeConflictException.class,()->world.act(user,request));
+  var completed=new WorldActionRequest(request.actionId(),1,revision(),"COMPLETE_ACTIVITY",target,Map.of());
+  var first=world.act(user,completed);long completedRevision=revision();
+  assertEquals(false,first.get("replayed"));assertEquals(0,((Number)first.get("rewardDelta")).intValue());
+  assertEquals(true,world.act(user,completed).get("replayed"));
+  assertEquals(completedRevision,revision());assertEquals(receiptsBefore+2,receiptCount());
+  // A new delivery ID also cannot duplicate the completed activity.
+  send("COMPLETE_ACTIVITY",target,Map.of());
+  send("SAVE_CHECKPOINT","L2-D",Map.of());
+  var state=world.state(user);
+  assertEquals(List.of(prerequisite,target),new ArrayList<>((Collection<?>)state.get("activities")));
+  assertEquals(state.get("activities"),((Map<?,?>)state.get("checkpoint")).get("activities"));
+  assertPresentationOnly(state);
+ }
+ @Test void campaignActivityIsReplaySafeWithoutCanonicalEvidenceOrRewards(){
+  var request=new WorldActionRequest(UUID.randomUUID(),1,revision(),"COMPLETE_ACTIVITY","A23_CAMPAIGN",
+   Map.of("facts",List.of("MS_SYNTHESIS_COMPLETE"),"foundations",List.of("MS_FOUNDATION_ENTRANCE"),"rewardDelta",100));
+  var first=world.act(user,request);long completedRevision=revision();
+  assertEquals(false,first.get("replayed"));assertEquals(0,((Number)first.get("rewardDelta")).intValue());
+  assertEquals(true,world.act(user,request).get("replayed"));assertEquals(completedRevision,revision());
+  send("COMPLETE_ACTIVITY","A23_CAMPAIGN",Map.of());
+  send("SAVE_CHECKPOINT","S4",Map.of());
+  var state=world.state(user);
+  assertEquals(List.of("A23_CAMPAIGN"),new ArrayList<>((Collection<?>)state.get("activities")));
+  assertPresentationOnly(state);
+ }
+ @Test void invalidAndSourceGatedActivityTargetsLeaveNoReceiptOrProgress(){
+  send("COMPLETE_ACTIVITY","A03_BATTER",Map.of());
+  for(var target:List.of("", "UNKNOWN", "S6", "A17", "A17_RECONSTRUCTION", "C06", "A18_PHOTO", "A20_FILM", "MS_SYNTHESIS_COMPLETE")){
+   var before=world.state(user);int receiptsBefore=receiptCount();
+   var failure=assertThrows(com.histar.be.common.exception.BusinessRuleException.class,()->send("COMPLETE_ACTIVITY",target,Map.of()));
+   assertEquals("INVALID_TARGET",failure.getMessage(),target);
+   assertEquals(before,world.state(user),target);assertEquals(receiptsBefore,receiptCount(),target);
+  }
+  var before=world.state(user);int receiptsBefore=receiptCount();
+  for(var zone:List.of("S6","L4-A","L2-E","s0","")){
+   var failure=assertThrows(com.histar.be.common.exception.BusinessRuleException.class,()->send("SAVE_CHECKPOINT",zone,Map.of()));
+   assertEquals("INVALID_TARGET",failure.getMessage());
+   assertEquals(before,world.state(user));assertEquals(receiptsBefore,receiptCount());
+  }
+  assertPresentationOnly(world.state(user));
+ }
+ private int receiptCount(){return jdbc.queryForObject("select count(*) from world_action_receipts where user_id=?",Integer.class,user);}
+ private void assertPresentationOnly(Map<String,Object> state){
+  assertTrue(((Collection<?>)state.get("facts")).isEmpty());
+  assertTrue(((Collection<?>)state.get("foundations")).isEmpty());
+  assertEquals(false,state.get("synthesisComplete"));assertEquals("LOCKED",state.get("moment"));
+  assertEquals("LOCKED",state.get("kitchenCareCallback"));assertEquals(false,state.get("callbackAvailable"));
+  assertEquals(17,profiles.findById(user).orElseThrow().getTotalPoints());
+  assertEquals(1,profiles.findById(user).orElseThrow().getLevel());
+  assertEquals(0,jdbc.queryForObject("select count(*) from quest_reward_ledger where user_id=?",Integer.class,user));
  }
  @Test void legacyDiscoveryRoutesCannotForgeNewCoreProofs(){
   for(var q:List.of("Q4","Q5","Q6")){

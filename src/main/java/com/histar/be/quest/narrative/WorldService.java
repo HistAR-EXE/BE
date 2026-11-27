@@ -47,8 +47,8 @@ public class WorldService {
    case "START_EXPERIENCE" -> { }
    case "SELECT_MODE" -> {require(Set.of("FREE","STORY","MEMORY").contains(request.targetId()),"INVALID_MODE");row.setMode(request.targetId());}
    case "SAVE_CHECKPOINT" -> {
-    // G3 immersive: S1 (Prologue P5 destination / Q1 vertical slice) is a valid checkpoint zone; no rule, fact or reward attached.
-    require(Set.of("S0","S1","S2","S5","L1-A","L1-B","L1-C","L1-D","L2-A","L2-C","L3-A","L3-B","L3-C","L2-D","L3-D").contains(request.targetId()),"INVALID_TARGET");
+    // G3/G5 immersive: 18 checkpoint zones across surface (S0..S5) and underground layers (L1..L3).
+    require(Set.of("S0","S1","S2","S3","S4","S5","L1-A","L1-B","L1-C","L1-D","L2-A","L2-B","L2-C","L3-A","L3-B","L3-C","L2-D","L3-D").contains(request.targetId()),"INVALID_TARGET");
     var checkpoint=new LinkedHashMap<String,Object>(readMap(row.getCheckpointJson()));checkpoint.put("zone",request.targetId());
     if(request.payload().containsKey("kitchenEcho")){
      require("L1-C".equals(request.targetId())&&Boolean.TRUE.equals(request.payload().get("kitchenEcho")),"INVALID_ECHO");
@@ -80,11 +80,40 @@ public class WorldService {
     narrative.applyWorldInteraction(user,WorldProofRules.questId(quest),1,String.valueOf(request.payload().get("action")),request.targetId(),request.payload());
    }
    case "COMPLETE_ACTIVITY" -> {
-    var allowed=Set.of("A02_PREPARE","A02_SMOKE","A13_BELONGINGS","A13_REST","A14_WATER","A14_SHARE","A15_CLOTH","A15_CARE");
+    var allowed=Set.of(
+     "A02_PREPARE","A02_SMOKE",
+     "A03_BATTER","A03_SPREAD",
+     "A05_STRIPS","A05_WEAVE",
+     "A06_DIG","A06_BASKET",
+     "A07_WATCH","A07_CHORUS",
+     "A09_LISTEN","A09_FAREWELL",
+     "A10_LISTEN","A10_CHANT",
+     "A11_BROWSE","A11_CONNECT",
+     "A12_SOLE","A12_STRAP",
+     "A13_BELONGINGS","A13_REST",
+     "A14_WATER","A14_SHARE",
+     "A15_CLOTH","A15_CARE",
+     "L2B_RECORDS","L2B_LETTER",
+     "A23_CAMPAIGN"
+    );
     require(allowed.contains(request.targetId()),"INVALID_TARGET");
     var checkpoint=new LinkedHashMap<String,Object>(readMap(row.getCheckpointJson()));
     var done=new LinkedHashSet<String>();Object raw=checkpoint.get("activities");if(raw instanceof Collection<?> c)for(Object item:c)if(item instanceof String s&&allowed.contains(s))done.add(s);
-    var prerequisites=Map.of("A02_SMOKE","A02_PREPARE","A13_REST","A13_BELONGINGS","A14_SHARE","A14_WATER","A15_CARE","A15_CLOTH");
+    var prerequisites=Map.ofEntries(
+     Map.entry("A02_SMOKE","A02_PREPARE"),
+     Map.entry("A03_SPREAD","A03_BATTER"),
+     Map.entry("A05_WEAVE","A05_STRIPS"),
+     Map.entry("A06_BASKET","A06_DIG"),
+     Map.entry("A07_CHORUS","A07_WATCH"),
+     Map.entry("A09_FAREWELL","A09_LISTEN"),
+     Map.entry("A10_CHANT","A10_LISTEN"),
+     Map.entry("A11_CONNECT","A11_BROWSE"),
+     Map.entry("A12_STRAP","A12_SOLE"),
+     Map.entry("A13_REST","A13_BELONGINGS"),
+     Map.entry("A14_SHARE","A14_WATER"),
+     Map.entry("A15_CARE","A15_CLOTH"),
+     Map.entry("L2B_LETTER","L2B_RECORDS")
+    );
     String prerequisite=prerequisites.get(request.targetId());require(prerequisite==null||done.contains(prerequisite),"DEPENDENCY_MISSING");
     done.add(request.targetId());checkpoint.put("activities",done);row.setCheckpointJson(json(checkpoint));
    }
