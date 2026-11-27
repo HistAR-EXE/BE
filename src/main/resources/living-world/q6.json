@@ -1,0 +1,1 @@
+{"startNodeCode":"MS_INTERNAL_Q6","nodes":[{"code":"MS_INTERNAL_Q6","type":"OBSERVATION","choices":[],"rewardXp":0},{"code":"MS_SYNTHESIS_COMPLETE","type":"EVIDENCE","choices":[],"rewardXp":0}],"evidenceNodeCodes":["MS_SYNTHESIS_COMPLETE"],"outcomeNodeCodes":[],"sources":[]}

@@ -9,13 +9,20 @@ public final class WorldProofRules {
  public static final UUID ENTRANCE_QUEST=UUID.fromString("7f4c0000-0000-4000-8000-000000000001");
  public static final UUID AIR_QUEST=UUID.fromString("7f4c0000-0000-4000-8000-000000000002");
  public static final UUID STRUCTURE_QUEST=UUID.fromString("7f4c0000-0000-4000-8000-000000000003");
+ public static final UUID KITCHEN_QUEST=UUID.fromString("7f4c0000-0000-4000-8000-000000000004");
+ public static final UUID CARE_QUEST=UUID.fromString("7f4c0000-0000-4000-8000-000000000005");
+ public static final UUID SYNTHESIS_QUEST=UUID.fromString("7f4c0000-0000-4000-8000-000000000006");
+ public static final List<String> QUESTS=List.of("Q1","Q2","Q3","Q4","Q5","Q6");
+ private static final Map<String,String> KITCHEN_TARGETS=Map.of("A02_PREPARE","KITCHEN_HEARTH_INSPECTED","A02_SMOKE","KITCHEN_SMOKE_INSPECTED");
+ private static final Map<String,String> CARE_TARGETS=Map.of("A14_WATER","WATER_STORAGE_INSPECTED","A14_SHARE","WATER_USES_CONNECTED","A15_CLOTH","MEDICAL_PREPARATION_INSPECTED","A15_CARE","MEDICAL_SUPPORT_CONNECTED");
+ public static final List<String> SYNTHESIS_RELATIONS=List.of("ENTRANCE_STRUCTURE_ORGANIZES_SPACE","AIR_SUPPORTS_LIVING_CONDITIONS","KITCHEN_WATER_MEDICAL_SUPPORT_COMMUNITY");
  private static final Map<String,String> AIR_TARGETS=Map.of("AIR_SURFACE_OPENING","AIR_OPENING_INSPECTED","AIR_PASSAGE","AIR_PASSAGE_INSPECTED","AIR_INTERIOR","AIR_INTERIOR_INSPECTED");
  private static final Map<String,String> ENTRANCE_TARGETS=Map.of("Q1_TRAIL","Q1_TRAIL_OBSERVED","Q1_LEAVES","Q1_LEAVES_OBSERVED","Q1_HATCH","Q1_HATCH_OBSERVED");
  private static final Set<String> STRUCT_TARGETS=Set.of("STRUCT_LAYER_1","STRUCT_LAYER_2","STRUCT_LAYER_3","STRUCT_LINK_12","STRUCT_LINK_23");
- public static boolean internalQuest(UUID id){return ENTRANCE_QUEST.equals(id)||AIR_QUEST.equals(id)||STRUCTURE_QUEST.equals(id);}
+ public static boolean internalQuest(UUID id){return List.of(ENTRANCE_QUEST,AIR_QUEST,STRUCTURE_QUEST,KITCHEN_QUEST,CARE_QUEST,SYNTHESIS_QUEST).contains(id);}
  /** Quest code used by the structured predicates and the pinned graph resource (/living-world/q1|q2|q3.json). */
- public static String questCode(UUID id){return ENTRANCE_QUEST.equals(id)?"Q1":AIR_QUEST.equals(id)?"Q2":"Q3";}
- public static UUID questId(String code){return switch(code){case "Q1"->ENTRANCE_QUEST;case "Q2"->AIR_QUEST;case "Q3"->STRUCTURE_QUEST;default->throw new BusinessRuleException("INVALID_QUEST");};}
+ public static String questCode(UUID id){for(var q:QUESTS)if(questId(q).equals(id))return q;throw new BusinessRuleException("INVALID_QUEST");}
+ public static UUID questId(String code){return switch(code){case "Q1"->ENTRANCE_QUEST;case "Q2"->AIR_QUEST;case "Q3"->STRUCTURE_QUEST;case "Q4"->KITCHEN_QUEST;case "Q5"->CARE_QUEST;case "Q6"->SYNTHESIS_QUEST;default->throw new BusinessRuleException("INVALID_QUEST");};}
  public static String startNode(UUID id){return "MS_INTERNAL_"+questCode(id);}
  public String confirm(String quest,Set<String> facts,String action,String target,Map<String,Object> payload){
   if("Q1".equals(quest)){
@@ -45,9 +52,40 @@ public final class WorldProofRules {
     require(List.of(List.of("STRUCT_LAYER_1","STRUCT_LAYER_2"),List.of("STRUCT_LAYER_2","STRUCT_LAYER_3")).equals(payload.get("pairs")),"INVALID_ANSWER");return "STRUCT_MEANING_CONFIRMED";
    }
   }
+  if("Q4".equals(quest)){
+   if("INSPECT_TARGET".equals(action)&&KITCHEN_TARGETS.containsKey(target))return KITCHEN_TARGETS.get(target);
+   if("SELECT_SMOKE_PATH".equals(action)){
+    require(facts.containsAll(KITCHEN_TARGETS.values()),"DEPENDENCY_MISSING");
+    require("SMOKE_HEARTH_CHANNEL_DIFFUSION".equals(payload.get("path")),"INVALID_ANSWER");return "KITCHEN_SMOKE_PATH_CORRECT";
+   }
+   if("CONFIRM_KITCHEN_MEANING".equals(action)){
+    require(facts.containsAll(KITCHEN_TARGETS.values())&&facts.contains("KITCHEN_SMOKE_PATH_CORRECT"),"DEPENDENCY_MISSING");
+    require("KITCHEN_SUPPORTS_COMMUNITY".equals(payload.get("relation")),"INVALID_ANSWER");return "KITCHEN_MEANING_CONFIRMED";
+   }
+   if("REFLECT_KITCHEN_CARE".equals(action)){
+    require(foundations(facts).containsAll(Set.of("MS_FOUNDATION_KITCHEN","MS_FOUNDATION_CARE")),"DEPENDENCY_MISSING");
+    return "KITCHEN_CARE_REFLECTED";
+   }
+  }
+  if("Q5".equals(quest)){
+   if("INSPECT_TARGET".equals(action)&&CARE_TARGETS.containsKey(target)){
+    if("A14_SHARE".equals(target))require(facts.contains("WATER_STORAGE_INSPECTED"),"DEPENDENCY_MISSING");
+    if("A15_CARE".equals(target))require(facts.contains("MEDICAL_PREPARATION_INSPECTED"),"DEPENDENCY_MISSING");
+    return CARE_TARGETS.get(target);
+   }
+   if("CONFIRM_CARE_MEANING".equals(action)){
+    require(facts.containsAll(CARE_TARGETS.values()),"DEPENDENCY_MISSING");
+    require("WATER_AND_MEDICAL_SUPPORT_COMMUNITY".equals(payload.get("relation")),"INVALID_ANSWER");return "CARE_MEANING_CONFIRMED";
+   }
+  }
+  if("Q6".equals(quest)&&"CONFIRM_SYNTHESIS".equals(action)){
+   require(foundations(facts).size()==5,"DEPENDENCY_MISSING");
+   Object raw=payload.get("relations");require(raw instanceof List<?> r&&r.size()==3&&new HashSet<>(r).equals(new HashSet<>(SYNTHESIS_RELATIONS)),"INVALID_ANSWER");
+   return "MS_SYNTHESIS_COMPLETE";
+  }
   throw new BusinessRuleException("INVALID_TARGET_OR_ACTION");
  }
- public Set<String> foundations(Set<String> facts){var result=new LinkedHashSet<String>();if(facts.contains("ENTRANCE_CONFIRMED"))result.add("MS_FOUNDATION_ENTRANCE");if(facts.contains("AIR_MEANING_CONFIRMED"))result.add("MS_FOUNDATION_AIR");if(facts.contains("STRUCT_MEANING_CONFIRMED"))result.add("MS_FOUNDATION_STRUCTURE");return result;}
+ public Set<String> foundations(Set<String> facts){var result=new LinkedHashSet<String>();if(facts.contains("ENTRANCE_CONFIRMED"))result.add("MS_FOUNDATION_ENTRANCE");if(facts.contains("AIR_MEANING_CONFIRMED"))result.add("MS_FOUNDATION_AIR");if(facts.contains("STRUCT_MEANING_CONFIRMED"))result.add("MS_FOUNDATION_STRUCTURE");if(facts.contains("KITCHEN_MEANING_CONFIRMED"))result.add("MS_FOUNDATION_KITCHEN");if(facts.contains("CARE_MEANING_CONFIRMED"))result.add("MS_FOUNDATION_CARE");return result;}
  /** AIR ↔ STRUCTURE callback; ENTRANCE is independent of it (LOCK §3: Q1 never grants AIR or STRUCTURE). */
  public boolean callbackAvailable(Set<String> facts){var f=foundations(facts);return f.contains("MS_FOUNDATION_AIR")&&f.contains("MS_FOUNDATION_STRUCTURE");}
  private static void require(boolean valid,String code){if(!valid)throw new BusinessRuleException(code);}
