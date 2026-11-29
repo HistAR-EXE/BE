@@ -36,7 +36,8 @@ public interface B2cPaymentTransactionRepository extends JpaRepository<B2cPaymen
 
     @Query("""
             select count(t) from B2cPaymentTransaction t
-            where upper(t.status) = coalesce(:status, upper(t.status))
+            where (upper(t.status) = coalesce(:status, upper(t.status))
+                or (:status = 'VOIDED' and upper(t.status) in ('VOID', 'CANCELLED', 'CANCELED')))
               and coalesce(t.paidAt, t.createdAt) >= coalesce(:from, t.paidAt, t.createdAt)
               and coalesce(t.paidAt, t.createdAt) <= coalesce(:to, t.paidAt, t.createdAt)
             """)
@@ -45,7 +46,8 @@ public interface B2cPaymentTransactionRepository extends JpaRepository<B2cPaymen
 
     @Query("""
             select t from B2cPaymentTransaction t
-            where upper(t.status) = coalesce(:status, upper(t.status))
+            where (upper(t.status) = coalesce(:status, upper(t.status))
+                or (:status = 'VOIDED' and upper(t.status) in ('VOID', 'CANCELLED', 'CANCELED')))
               and coalesce(t.paidAt, t.createdAt) >= coalesce(:from, t.paidAt, t.createdAt)
               and coalesce(t.paidAt, t.createdAt) <= coalesce(:to, t.paidAt, t.createdAt)
             """)

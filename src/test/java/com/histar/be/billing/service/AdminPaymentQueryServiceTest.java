@@ -71,6 +71,21 @@ class AdminPaymentQueryServiceTest {
     }
 
     @Test
+    void cancelledFilterIncludesVoidedUnpaidOrders() {
+        UUID userId = UUID.randomUUID();
+        when(b2c.findAll()).thenReturn(List.of(
+                B2cPaymentTransaction.builder().userId(userId).orderCode("VOID-1")
+                        .status("VOID").amountVnd(79_000).createdAt(Instant.EPOCH).build(),
+                B2cPaymentTransaction.builder().userId(userId).orderCode("OPEN-1")
+                        .status("PENDING").amountVnd(79_000).createdAt(Instant.EPOCH).build()));
+
+        var page = service.search(0, 10, "B2C", "VOIDED", null, null, "createdAt,desc");
+
+        assertThat(page.getTotalItems()).isEqualTo(1);
+        assertThat(page.getItems()).singleElement().extracting("orderCode").isEqualTo("VOID-1");
+    }
+
+    @Test
     void exportsCsvUsingTheSameFiltersAndEscapesValues() {
         UUID userId = UUID.randomUUID();
         when(b2c.countForAdminExport(eq("PAID"), any(), any())).thenReturn(1L);

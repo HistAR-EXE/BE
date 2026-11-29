@@ -50,7 +50,7 @@ public class AdminPaymentQueryService {
             throw new BusinessRuleException("from must be before or equal to to");
         }
         String normalizedChannel = normalize(channel);
-        String normalizedStatus = normalize(status);
+        String normalizedStatus = normalizePaymentStatus(status);
         long b2cCount = normalizedChannel == null || "B2C".equals(normalizedChannel)
                 ? b2cPayments.countForAdminExport(normalizedStatus, from, to) : 0;
         long b2bCount = normalizedChannel == null || "B2B".equals(normalizedChannel)
@@ -118,7 +118,7 @@ public class AdminPaymentQueryService {
             throw new BusinessRuleException("from must be before or equal to to");
         }
         String normalizedChannel = normalize(channel);
-        String normalizedStatus = normalize(status);
+        String normalizedStatus = normalizePaymentStatus(status);
         List<AdminPaymentItem> items = new ArrayList<>();
         if (normalizedChannel == null || "B2C".equals(normalizedChannel)) {
             var transactions = b2cPayments.findAll();
@@ -136,7 +136,7 @@ public class AdminPaymentQueryService {
                     tx.getAmountVnd(), tx.getPlanType(), tx.getOrgName(), tx.getPaidAt(), tx.getCreatedAt())));
         }
         return items.stream()
-                .filter(item -> normalizedStatus == null || normalizedStatus.equals(normalize(item.status())))
+                .filter(item -> normalizedStatus == null || normalizedStatus.equals(normalizePaymentStatus(item.status())))
                 .filter(item -> from == null || !paymentTime(item).isBefore(from))
                 .filter(item -> to == null || !paymentTime(item).isAfter(to))
                 .sorted(comparator(sort))
@@ -170,6 +170,14 @@ public class AdminPaymentQueryService {
 
     private Instant paymentTime(AdminPaymentItem item) {
         return item.paidAt() != null ? item.paidAt() : item.createdAt();
+    }
+
+    private String normalizePaymentStatus(String value) {
+        String status = normalize(value);
+        if ("VOID".equals(status) || "CANCELLED".equals(status) || "CANCELED".equals(status)) {
+            return "VOIDED";
+        }
+        return status;
     }
 
     private String normalize(String value) {

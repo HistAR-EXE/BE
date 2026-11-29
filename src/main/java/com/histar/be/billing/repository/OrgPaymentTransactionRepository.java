@@ -38,7 +38,8 @@ public interface OrgPaymentTransactionRepository extends JpaRepository<OrgPaymen
 
     @Query("""
             select count(t) from OrgPaymentTransaction t
-            where upper(t.status) = coalesce(:status, upper(t.status))
+            where (upper(t.status) = coalesce(:status, upper(t.status))
+                or (:status = 'VOIDED' and upper(t.status) in ('VOID', 'CANCELLED', 'CANCELED')))
               and coalesce(t.paidAt, t.createdAt) >= coalesce(:from, t.paidAt, t.createdAt)
               and coalesce(t.paidAt, t.createdAt) <= coalesce(:to, t.paidAt, t.createdAt)
             """)
@@ -47,7 +48,8 @@ public interface OrgPaymentTransactionRepository extends JpaRepository<OrgPaymen
 
     @Query("""
             select t from OrgPaymentTransaction t
-            where upper(t.status) = coalesce(:status, upper(t.status))
+            where (upper(t.status) = coalesce(:status, upper(t.status))
+                or (:status = 'VOIDED' and upper(t.status) in ('VOID', 'CANCELLED', 'CANCELED')))
               and coalesce(t.paidAt, t.createdAt) >= coalesce(:from, t.paidAt, t.createdAt)
               and coalesce(t.paidAt, t.createdAt) <= coalesce(:to, t.paidAt, t.createdAt)
             """)
