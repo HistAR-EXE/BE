@@ -189,6 +189,34 @@ class SepayB2cPaymentServiceTest {
     }
 
     @Test
+    void handleVerifiedWebhook_matchesCodeInsideBankContent() {
+        String code = "HSTA123456789";
+        UUID userId = UUID.randomUUID();
+        B2cPaymentTransaction tx = pendingTx(userId, code);
+        when(paymentTransactionRepository.findByOrderCodeForUpdate(code)).thenReturn(Optional.of(tx));
+
+        sepayB2cPaymentService.handleVerifiedWebhook(new SepayWebhookPayload(
+                604L, "MBBank", null, null, null, null, "MBVCB.12345.hsta123456789.CT",
+                "in", null, 49_000L, 0L, "FT604"));
+
+        assertThat(tx.getStatus()).isEqualTo("PAID");
+        verify(billingService).subscribeB2cReturningSubscription(userId, "SEPAY");
+    }
+
+    @Test
+    void resolveOrderCode_requiresOneCompleteDistinctCode() {
+        String code = "HSTA123456789";
+        String otherCode = "HSTB123456789";
+        assertThat(SepayB2cPaymentService.resolveOrderCode("", code + " FT123 / 123")).isEqualTo(code);
+        assertThat(SepayB2cPaymentService.resolveOrderCode(null, "123-" + code + "-MOMO")).isEqualTo(code);
+        assertThat(SepayB2cPaymentService.resolveOrderCode(null, "SHOPEEPAY Scan QR " + code)).isEqualTo(code);
+        assertThat(SepayB2cPaymentService.resolveOrderCode(code, "IBFT " + code)).isEqualTo(code);
+        assertThat(SepayB2cPaymentService.resolveOrderCode(null, code + " " + otherCode)).isNull();
+        assertThat(SepayB2cPaymentService.resolveOrderCode(code, "QR " + otherCode)).isNull();
+        assertThat(SepayB2cPaymentService.resolveOrderCode(null, "X" + code + " " + code + "9")).isNull();
+    }
+
+    @Test
     void parseAndVerifyWebhook_rejectsInvalidSignature() {
         String rawBody = "{\"id\":1}";
         String timestamp = String.valueOf(Instant.now().getEpochSecond());

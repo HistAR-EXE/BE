@@ -225,6 +225,41 @@ class SepayOrgPaymentServiceTest {
     }
 
     @Test
+    void handleVerifiedWebhook_matchesOrgCodeInsideBankContent() {
+        String code = "ORGA123456789";
+        OrgPaymentTransaction tx = OrgPaymentTransaction.builder()
+                .id(UUID.randomUUID()).requesterUserId(UUID.randomUUID()).orgName("THPT Test")
+                .contactEmail("teacher@school.vn").planType("STANDARD").provider("SEPAY")
+                .orderCode(code).transferContent(code).amountVnd(1_000_000L)
+                .licenseCount(1).status("PENDING").createdAt(Instant.now()).updatedAt(Instant.now()).build();
+        when(orgPaymentTransactionRepository.findByProviderTransactionId(223347L)).thenReturn(Optional.empty());
+        when(orgPaymentTransactionRepository.findByOrderCodeForUpdate(code)).thenReturn(Optional.of(tx));
+
+        sepayOrgPaymentService.handleVerifiedWebhook(new SepayWebhookPayload(
+                223347L, "MBBank", null, null, null, null, "MBVCB.98765.orga123456789.CT",
+                "in", null, 1_000_000L, null, "FT223347"));
+
+        assertThat(tx.getStatus()).isEqualTo("PAID");
+        verify(orgPaymentTransactionRepository).findByOrderCodeForUpdate(code);
+        verify(paidActivation).activate(tx.getId());
+    }
+
+    @Test
+    void resolveOrderCode_requiresOneCompleteDistinctOrgCode() {
+        String code = "ORGA123456789";
+        String otherCode = "ORGB123456789";
+        assertThat(SepayOrgPaymentService.resolveOrderCode("", code + " FT123 / 123")).isEqualTo(code);
+        assertThat(SepayOrgPaymentService.resolveOrderCode(null, "123-" + code + "-MOMO")).isEqualTo(code);
+        assertThat(SepayOrgPaymentService.resolveOrderCode(null, "IBFT " + code.toLowerCase())).isEqualTo(code);
+        assertThat(SepayOrgPaymentService.resolveOrderCode(code, "QR " + code)).isEqualTo(code);
+        assertThat(SepayOrgPaymentService.resolveOrderCode(null, code + " " + otherCode)).isNull();
+        assertThat(SepayOrgPaymentService.resolveOrderCode(code, "QR " + otherCode)).isNull();
+        assertThat(SepayOrgPaymentService.resolveOrderCode(null, "HSTA123456789")).isNull();
+        // A provider-supplied legacy code without the ORG pattern is still honoured.
+        assertThat(SepayOrgPaymentService.resolveOrderCode("ORGLOCK001", "ORGLOCK001")).isEqualTo("ORGLOCK001");
+    }
+
+    @Test
     void finalizePaidOrgDoesNotGrantSubscriptionTwice() {
         OrgPaymentTransaction tx = OrgPaymentTransaction.builder()
                 .id(UUID.randomUUID()).requesterUserId(UUID.randomUUID()).subscriptionId(UUID.randomUUID())

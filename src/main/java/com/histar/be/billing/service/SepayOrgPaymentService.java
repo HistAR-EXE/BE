@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -251,8 +252,9 @@ public class SepayOrgPaymentService {
         if (orgPaymentTransactionRepository.findByProviderTransactionId(payload.id()).isPresent()) {
             return;
         }
-        String code = payload.code() != null && !payload.code().isBlank() ? payload.code().trim() : extractCode(payload.content());
-        if (code == null || code.isBlank()) {
+        String code = resolveOrderCode(payload.code(), payload.content());
+        if (code == null) {
+            log.info("SePay B2B webhook ignored: missing or ambiguous order code in payload id={}", payload.id());
             return;
         }
         OrgPaymentTransaction tx = orgPaymentTransactionRepository.findByOrderCodeForUpdate(code)
@@ -515,12 +517,25 @@ public class SepayOrgPaymentService {
                 + "&holder=" + urlEncode(sepayProperties.getAccountName());
     }
 
-    private static String extractCode(String content) {
-        if (content == null || content.isBlank()) {
-            return null;
+    // Banks and wallets add their own text around the QR description (e.g. "MBVCB.123.ORG...CT", "IBFT ORG...").
+    // Find the one complete organization order code anywhere in the content; two different codes are ambiguous.
+    private static final Pattern ORDER_CODE_PATTERN =
+            Pattern.compile("(?<![A-Z0-9])ORG[0-9A-F]{10}(?![A-Z0-9])", Pattern.CASE_INSENSITIVE);
+
+    static String resolveOrderCode(String providerCode, String content) {
+        String code = providerCode == null || providerCode.isBlank() ? null : providerCode.trim();
+        String matchedCode = code != null && ORDER_CODE_PATTERN.matcher(code).matches()
+                ? code.toUpperCase(Locale.ROOT)
+                : null;
+        var matches = ORDER_CODE_PATTERN.matcher(content == null ? "" : content);
+        while (matches.find()) {
+            String candidate = matches.group().toUpperCase(Locale.ROOT);
+            if (matchedCode != null && !matchedCode.equals(candidate)) {
+                return null;
+            }
+            matchedCode = candidate;
         }
-        String[] parts = content.trim().split("\\s+");
-        return parts.length == 0 ? null : parts[0].trim();
+        return matchedCode != null ? matchedCode : code;
     }
 
     private static String urlEncode(String value) {

@@ -32,6 +32,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
@@ -202,9 +203,9 @@ public class SepayB2cPaymentService {
         if (paymentTransactionRepository.findByProviderTransactionId(payload.id()).isPresent()) {
             return;
         }
-        String code = payload.code() != null && !payload.code().isBlank() ? payload.code().trim() : extractCode(payload.content());
-        if (code == null || code.isBlank()) {
-            log.info("SePay B2C webhook ignored: no order code in payload id={}", payload.id());
+        String code = resolveOrderCode(payload.code(), payload.content());
+        if (code == null) {
+            log.info("SePay B2C webhook ignored: missing or ambiguous order code in payload id={}", payload.id());
             return;
         }
         B2cPaymentTransaction tx = paymentTransactionRepository.findByOrderCodeForUpdate(code)
@@ -516,12 +517,23 @@ public class SepayB2cPaymentService {
                 + "&holder=" + urlEncode(sepayProperties.getAccountName());
     }
 
-    private static String extractCode(String content) {
-        if (content == null || content.isBlank()) {
-            return null;
+    private static final Pattern ORDER_CODE_PATTERN =
+            Pattern.compile("(?<![A-Z0-9])HST[0-9A-F]{10}(?![A-Z0-9])", Pattern.CASE_INSENSITIVE);
+
+    static String resolveOrderCode(String providerCode, String content) {
+        String code = providerCode == null || providerCode.isBlank() ? null : providerCode.trim();
+        String matchedCode = code != null && ORDER_CODE_PATTERN.matcher(code).matches()
+                ? code.toUpperCase(Locale.ROOT)
+                : null;
+        var matches = ORDER_CODE_PATTERN.matcher(content == null ? "" : content);
+        while (matches.find()) {
+            String candidate = matches.group().toUpperCase(Locale.ROOT);
+            if (matchedCode != null && !matchedCode.equals(candidate)) {
+                return null;
+            }
+            matchedCode = candidate;
         }
-        String[] parts = content.trim().split("\\s+");
-        return parts.length == 0 ? null : parts[0].trim();
+        return matchedCode != null ? matchedCode : code;
     }
 
     private static String urlEncode(String value) {
