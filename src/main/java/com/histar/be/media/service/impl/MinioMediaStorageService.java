@@ -30,11 +30,42 @@ public class MinioMediaStorageService implements MediaStorageService {
                     .stream(new java.io.ByteArrayInputStream(data), data.length, -1)
                     .contentType(contentType)
                     .build());
-            String base = minioProperties.getPublicUrl().replaceAll("/$", "");
-            return base + "/" + minioProperties.getBucket() + "/" + objectKey;
+            return publicUrlFor(objectKey);
         } catch (Exception ex) {
             throw new BusinessRuleException("Upload ảnh thất bại: " + ex.getMessage());
         }
+    }
+
+    String publicUrlFor(String objectKey) {
+        String base = publicBase();
+        return minioProperties.isPublicUrlIncludesBucket()
+                ? base + "/" + minioProperties.getBucket() + "/" + objectKey
+                : base + "/" + objectKey;
+    }
+
+    private String publicBase() {
+        return minioProperties.getPublicUrl().replaceAll("/+$", "");
+    }
+
+    /**
+     * Maps a public URL path back to its object key. Accepts both the legacy
+     * path-style form (/{bucket}/{key}) and the bucket-less form served by an
+     * R2 custom domain ({public-url path}/{key}). Returns null when neither fits.
+     */
+    private String objectKeyFromPath(String rawPath) {
+        if (rawPath == null) return null;
+        String marker = "/" + minioProperties.getBucket() + "/";
+        int index = rawPath.indexOf(marker);
+        if (index >= 0) return rawPath.substring(index + marker.length());
+        if (minioProperties.isPublicUrlIncludesBucket()) return null;
+        String basePath;
+        try {
+            basePath = java.net.URI.create(publicBase()).getRawPath();
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+        String prefix = (basePath == null ? "" : basePath.replaceAll("/+$", "")) + "/";
+        return rawPath.startsWith(prefix) && rawPath.length() > prefix.length() ? rawPath.substring(prefix.length()) : null;
     }
 
     private void ensureBucket() throws Exception {
@@ -56,12 +87,8 @@ public class MinioMediaStorageService implements MediaStorageService {
             var uri = java.net.URI.create(objectUrl);
             if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
                     || uri.getHost() == null || uri.getUserInfo() != null) throw new IllegalArgumentException();
-            String marker = "/" + minioProperties.getBucket() + "/";
-            String path = uri.getRawPath();
-            int index = path.indexOf(marker);
-            if (index < 0) throw new IllegalArgumentException();
-            objectKey = path.substring(index + marker.length());
-            if (!objectKey.matches("creations/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\\.(png|jpg|jpeg|webp)")) throw new IllegalArgumentException();
+            objectKey = objectKeyFromPath(uri.getRawPath());
+            if (objectKey == null || !objectKey.matches("creations/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+\\.(png|jpg|jpeg|webp)")) throw new IllegalArgumentException();
         } catch (IllegalArgumentException | NullPointerException ex) {
             throw new BusinessRuleException("Đường dẫn ảnh không hợp lệ");
         }
@@ -80,9 +107,16 @@ public class MinioMediaStorageService implements MediaStorageService {
         if (objectUrl == null || objectUrl.isBlank()) {
             return;
         }
-        String marker = "/" + minioProperties.getBucket() + "/";
-        int markerIndex = objectUrl.indexOf(marker);
-        String objectKey = markerIndex >= 0 ? objectUrl.substring(markerIndex + marker.length()) : objectUrl;
+        String objectKey = objectUrl;
+        try {
+            var uri = java.net.URI.create(objectUrl);
+            if (uri.getScheme() != null) {
+                String key = objectKeyFromPath(uri.getRawPath());
+                if (key != null) objectKey = key;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Not a URL: treat the value as an object key, as before.
+        }
         try {
             minioClient.removeObject(RemoveObjectArgs.builder()
                     .bucket(minioProperties.getBucket())

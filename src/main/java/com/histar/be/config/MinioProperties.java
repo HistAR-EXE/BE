@@ -10,6 +10,21 @@ public class MinioProperties {
     private String accessKey = "minioadmin";
     private String secretKey = "minioadmin";
     private String bucket = "timelens-media";
+    /**
+     * Whether public object URLs contain the bucket as the first path segment.
+     * True for path-style MinIO ({publicUrl}/{bucket}/{key}). False for a
+     * Cloudflare R2 custom domain, which is bound to one bucket and serves
+     * objects at {publicUrl}/{key}.
+     */
+    private boolean publicUrlIncludesBucket = true;
+
+    public boolean isPublicUrlIncludesBucket() {
+        return publicUrlIncludesBucket;
+    }
+
+    public void setPublicUrlIncludesBucket(boolean publicUrlIncludesBucket) {
+        this.publicUrlIncludesBucket = publicUrlIncludesBucket;
+    }
 
     public String getEndpoint() {
         return endpoint;

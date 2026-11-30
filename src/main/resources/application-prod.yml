@@ -127,6 +127,9 @@ minio:
   access-key: ${MINIO_ROOT_USER:}
   secret-key: ${MINIO_ROOT_PASSWORD:}
   bucket: ${MINIO_BUCKET_NAME:timelens-media}
+  # Production and demo serve media from an R2 custom domain bound to the
+  # bucket, so public URLs are {public-url}/{key} without the bucket name.
+  public-url-includes-bucket: ${MINIO_PUBLIC_URL_INCLUDES_BUCKET:false}
 
 resend:
   api-key: ${RESEND_API_KEY:}

@@ -30,6 +30,24 @@ class ProfileUpdateValidationTest {
         new ProfileController(service,mock(ProfileMeService.class),mock(BillingService.class),actor).updateProfile(new UpdateProfileRequest(null,null,null,null,"",null,null,null,null,null,null));
         assertThat(profile.getDateOfBirth()).isNull(); assertThat(profile.getFullName()).isEqualTo("Existing");
     }
+    @Test void allPersonalFieldsAndAvatarRoundTripThenAvatarClears() {
+        UUID id=UUID.randomUUID();
+        var profile=Profile.builder().id(id).displayName("Old").build();
+        var service=mock(ProfileService.class); var actor=mock(CurrentUserAccessor.class);
+        when(actor.getUserId()).thenReturn(Optional.of(id)); when(service.findById(id)).thenReturn(profile); when(service.save(profile)).thenReturn(profile);
+        var controller=new ProfileController(service,mock(ProfileMeService.class),mock(BillingService.class),actor);
+        controller.updateProfile(new UpdateProfileRequest("TimeLens Admin","https://media.timelens.asia/avatars/u/a.jpg","Huế","Nguyễn An","2000-02-29","FEMALE","0901234567",null,null,null,null));
+        assertThat(profile.getDisplayName()).isEqualTo("TimeLens Admin");
+        assertThat(profile.getAvatarUrl()).isEqualTo("https://media.timelens.asia/avatars/u/a.jpg");
+        assertThat(profile.getCity()).isEqualTo("Huế");
+        assertThat(profile.getFullName()).isEqualTo("Nguyễn An");
+        assertThat(profile.getDateOfBirth()).isEqualTo(java.time.LocalDate.of(2000,2,29));
+        assertThat(profile.getGender()).isEqualTo("FEMALE");
+        assertThat(profile.getPhone()).isEqualTo("0901234567");
+        controller.updateProfile(new UpdateProfileRequest(null,"",null));
+        assertThat(profile.getAvatarUrl()).isNull();
+        assertThat(profile.getFullName()).isEqualTo("Nguyễn An");
+    }
     @Test void whitespaceOnlyNameIsInvalidAfterNormalization() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             assertThat(factory.getValidator().validate(new UpdateProfileRequest("   ", null, null))).isNotEmpty();
