@@ -195,9 +195,9 @@ public class AdminOrganizationService {
     @Transactional
     public AdminOrgMemberResponse addMember(UUID orgId, AdminOrgMemberRequest request) {
         requireActor();
-        organizationRepository
+        requireAcceptsMembers(organizationRepository
                 .findById(orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("Organization not found: " + orgId));
+                .orElseThrow(() -> new ResourceNotFoundException("Organization not found: " + orgId)));
         AdminOrgMemberResponse created = provisionMember(
                 orgId, request.email(), request.displayName(), request.sendCredentialsEmail());
         if (request.orgRole() != null && !request.orgRole().isBlank()) {
@@ -224,6 +224,33 @@ public class AdminOrganizationService {
                 null,
                 Map.of("userId", userId.toString(), "orgRole", role)));
         return role;
+    }
+
+    @Transactional
+    public void removeMember(UUID orgId, UUID userId) {
+        UUID actorId = requireActor();
+        organizationRepository
+                .findById(orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization not found: " + orgId));
+        String removedRole = orgMembershipService.removeMemberAsAdmin(orgId, userId);
+        audit.append(new AdminAuditCommand(
+                actorId,
+                "ORGANIZATION",
+                orgId,
+                "ORG_MEMBER_REMOVED",
+                null,
+                null,
+                "Admin xoá thành viên khỏi tổ chức",
+                null,
+                Map.of("userId", userId.toString(), "orgRole", removedRole == null ? "" : removedRole)));
+    }
+
+    /** Inactive, expired or ended organizations must not gain members; fail before any account is created. */
+    private static void requireAcceptsMembers(Organization org) {
+        if (!com.histar.be.organization.service.OrganizationEntitlementService.isActive(org)) {
+            throw new BusinessRuleException(
+                    "Tổ chức đang ngừng hoạt động hoặc đã hết hạn. Không thể thêm thành viên.");
+        }
     }
 
     private String normalizeOrgRole(String raw) {
@@ -287,9 +314,9 @@ public class AdminOrganizationService {
     @Transactional
     public AdminRosterImportResult importRosterCsv(UUID orgId, MultipartFile file) {
         requireActor();
-        organizationRepository
+        requireAcceptsMembers(organizationRepository
                 .findById(orgId)
-                .orElseThrow(() -> new ResourceNotFoundException("Organization not found: " + orgId));
+                .orElseThrow(() -> new ResourceNotFoundException("Organization not found: " + orgId)));
         if (file == null || file.isEmpty()) {
             throw new BusinessRuleException("File CSV trống");
         }

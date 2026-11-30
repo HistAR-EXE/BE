@@ -120,4 +120,35 @@ class AdminOrganizationServiceTest {
         assertThat(captor.getValue().getContactEmail()).isEqualTo("contact@demo.vn");
         verify(audit).append(any());
     }
+
+    @Test
+    void removesMemberThroughMembershipServiceAndAudits() {
+        UUID actor = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(currentUser.getUserId()).thenReturn(Optional.of(actor));
+        when(organizations.findById(orgId)).thenReturn(Optional.of(Organization.builder().id(orgId).status("INACTIVE").build()));
+        when(membershipService.removeMemberAsAdmin(orgId, userId)).thenReturn("student");
+
+        service.removeMember(orgId, userId);
+
+        verify(membershipService).removeMemberAsAdmin(orgId, userId);
+        ArgumentCaptor<com.histar.be.admin.audit.AdminAuditCommand> captor =
+                ArgumentCaptor.forClass(com.histar.be.admin.audit.AdminAuditCommand.class);
+        verify(audit).append(captor.capture());
+        assertThat(captor.getValue().toString()).contains("ORG_MEMBER_REMOVED");
+    }
+
+    @Test
+    void refusesToAddMembersToInactiveOrganizationBeforeCreatingAccounts() {
+        UUID orgId = UUID.randomUUID();
+        when(currentUser.getUserId()).thenReturn(Optional.of(UUID.randomUUID()));
+        when(organizations.findById(orgId)).thenReturn(Optional.of(Organization.builder().id(orgId).status("INACTIVE").build()));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.addMember(orgId,
+                        new com.histar.be.admin.dto.AdminOrgMemberRequest("new@school.vn", "New", false, null)))
+                .isInstanceOf(com.histar.be.common.exception.BusinessRuleException.class)
+                .hasMessageContaining("ngừng hoạt động");
+        org.mockito.Mockito.verifyNoInteractions(profiles, membershipService);
+    }
 }

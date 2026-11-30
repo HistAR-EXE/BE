@@ -7,7 +7,6 @@ import com.histar.be.config.HistarOrgProperties;
 import com.histar.be.organization.dto.OrgInviteCodeResponse;
 import com.histar.be.organization.entity.Organization;
 import com.histar.be.organization.repository.OrganizationRepository;
-import com.histar.be.billing.service.BillingService;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -37,8 +36,7 @@ public class OrgInviteService {
         // Auto-generate invite code on first GET if none exists (new org)
         if (org.getInviteCode() == null || org.getInviteCode().isBlank()
                 || (org.getInviteCodeExpiresAt() != null && org.getInviteCodeExpiresAt().isBefore(Instant.now()))) {
-            if (!BillingService.ORG_STATUS_TRIAL_EXPIRED.equalsIgnoreCase(org.getStatus())
-                    && !BillingService.ORG_STATUS_EXPIRED.equalsIgnoreCase(org.getStatus())) {
+            if (OrganizationEntitlementService.isActive(org)) {
                 String code = generateUniqueCode();
                 Instant expiresAt = Instant.now().plus(histarOrgProperties.getOrg().getInviteTtlDays(), ChronoUnit.DAYS);
                 org.setInviteCode(code);
@@ -65,9 +63,8 @@ public class OrgInviteService {
         Organization org = organizationRepository
                 .findById(orgId)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
-        if (BillingService.ORG_STATUS_TRIAL_EXPIRED.equalsIgnoreCase(org.getStatus())
-                || BillingService.ORG_STATUS_EXPIRED.equalsIgnoreCase(org.getStatus())) {
-            throw new BusinessRuleException("Tổ chức đã hết hạn. Không thể tạo mã mời mới.");
+        if (!OrganizationEntitlementService.isActive(org)) {
+            throw new BusinessRuleException("Tổ chức đang ngừng hoạt động hoặc đã hết hạn. Không thể tạo mã mời mới.");
         }
         String code = generateUniqueCode();
         Instant expiresAt =

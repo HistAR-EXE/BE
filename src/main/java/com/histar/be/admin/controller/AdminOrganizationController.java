@@ -98,6 +98,13 @@ public class AdminOrganizationController {
         return ApiResponse.ok(adminOrganizationService.updateMemberRole(id, userId, request.orgRole()));
     }
 
+    @DeleteMapping("/{id}/members/{userId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<Void> removeMember(@PathVariable UUID id, @PathVariable UUID userId) {
+        adminOrganizationService.removeMember(id, userId);
+        return ApiResponse.ok(null);
+    }
+
     @GetMapping(value = "/{id}/roster/export.csv", produces = "text/csv")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<byte[]> exportRoster(@PathVariable UUID id) {

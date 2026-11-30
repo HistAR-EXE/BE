@@ -63,6 +63,18 @@ class OrgInviteServiceTest {
     }
 
     @Test
+    void generateInviteCode_rejectsWhenInactive() {
+        UUID orgId = UUID.randomUUID();
+        Organization org = Organization.builder().id(orgId).name("Paused School").status("INACTIVE").build();
+        when(organizationRepository.findById(orgId)).thenReturn(Optional.of(org));
+
+        assertThatThrownBy(() -> orgInviteService.generateInviteCode(orgId))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("ngừng hoạt động");
+        verify(organizationRepository, never()).save(org);
+    }
+
+    @Test
     void generateInviteCode_rejectsWhenTrialExpired() {
         UUID orgId = UUID.randomUUID();
         Organization org = Organization.builder()

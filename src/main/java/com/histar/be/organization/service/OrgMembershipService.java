@@ -166,6 +166,39 @@ public class OrgMembershipService {
         profileRepository.save(profile);
     }
 
+    /**
+     * Platform admin removes one member from any organization. The account itself is kept;
+     * only the membership and the org-derived role/subscription are cleared.
+     *
+     * @return the removed member's org role
+     */
+    @Transactional
+    public String removeMemberAsAdmin(UUID orgId, UUID targetUserId) {
+        Profile targetProfile = lockProfile(targetUserId);
+        lockOrganization(orgId);
+        OrganizationMember targetMember = organizationMemberRepository
+                .findByOrganizationIdAndUserId(orgId, targetUserId)
+                .orElseThrow(() -> new BusinessRuleException("Thành viên không thuộc tổ chức này"));
+        if ("owner".equalsIgnoreCase(targetMember.getOrgRole())) {
+            throw new BusinessRuleException("Không thể xoá chủ tổ chức. Hãy chuyển quyền chủ tổ chức trước.");
+        }
+        if (UserRole.fromStored(targetProfile.getRole()) == UserRole.ADMIN) {
+            throw new BusinessRuleException("Không thể xoá tài khoản quản trị nền tảng khỏi tổ chức");
+        }
+        String removedRole = targetMember.getOrgRole();
+        organizationMemberRepository.delete(targetMember);
+        if (orgId.equals(targetProfile.getOrgId())) {
+            targetProfile.setOrgId(null);
+            targetProfile.setOrgSubscription(OrgSubscription.NONE.name());
+        }
+        UserRole role = UserRole.fromStored(targetProfile.getRole());
+        if (role == UserRole.ORG_MEMBER || role == UserRole.TEACHER) {
+            targetProfile.setRole(UserRole.USER.name());
+        }
+        profileRepository.save(targetProfile);
+        return removedRole;
+    }
+
     @Transactional
     public void removeMember(UUID teacherUserId, UUID targetUserId) {
         Profile teacher = profileRepository

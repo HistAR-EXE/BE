@@ -177,6 +177,58 @@ class OrgMembershipServiceTest {
     }
 
     @Test
+    void adminRemovalClearsMembershipAndOrgRoleButKeepsAccount() {
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        Profile profile = Profile.builder().id(userId).orgId(orgId).role("TEACHER").orgSubscription("STANDARD").tier("PREMIUM").build();
+        OrganizationMember member = OrganizationMember.builder().userId(userId).organizationId(orgId).orgRole("teacher").build();
+        when(profileRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(profile));
+        when(organizationRepository.findByIdForUpdate(orgId)).thenReturn(Optional.of(Organization.builder().id(orgId).status("INACTIVE").build()));
+        when(organizationMemberRepository.findByOrganizationIdAndUserId(orgId, userId)).thenReturn(Optional.of(member));
+
+        assertThat(orgMembershipService.removeMemberAsAdmin(orgId, userId)).isEqualTo("teacher");
+
+        verify(organizationMemberRepository).delete(member);
+        assertThat(profile.getOrgId()).isNull();
+        assertThat(profile.getOrgSubscription()).isEqualTo("NONE");
+        assertThat(profile.getRole()).isEqualTo("USER");
+        assertThat(profile.getTier()).isEqualTo("PREMIUM");
+        verify(profileRepository).save(profile);
+    }
+
+    @Test
+    void adminRemovalRefusesOwnerAndPlatformAdmin() {
+        UUID orgId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        when(organizationRepository.findByIdForUpdate(orgId)).thenReturn(Optional.of(Organization.builder().id(orgId).status("ACTIVE").build()));
+        when(profileRepository.findByIdForUpdate(ownerId)).thenReturn(Optional.of(Profile.builder().id(ownerId).orgId(orgId).role("TEACHER").build()));
+        when(profileRepository.findByIdForUpdate(adminId)).thenReturn(Optional.of(Profile.builder().id(adminId).orgId(orgId).role("ADMIN").build()));
+        when(organizationMemberRepository.findByOrganizationIdAndUserId(orgId, ownerId))
+                .thenReturn(Optional.of(OrganizationMember.builder().userId(ownerId).organizationId(orgId).orgRole("owner").build()));
+        when(organizationMemberRepository.findByOrganizationIdAndUserId(orgId, adminId))
+                .thenReturn(Optional.of(OrganizationMember.builder().userId(adminId).organizationId(orgId).orgRole("admin").build()));
+
+        assertThatThrownBy(() -> orgMembershipService.removeMemberAsAdmin(orgId, ownerId))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("chủ tổ chức");
+        assertThatThrownBy(() -> orgMembershipService.removeMemberAsAdmin(orgId, adminId))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("quản trị nền tảng");
+        verify(organizationMemberRepository, never()).delete(any(OrganizationMember.class));
+    }
+
+    @Test
+    void adminRemovalRejectsNonMember() {
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(profileRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(Profile.builder().id(userId).role("USER").build()));
+        when(organizationRepository.findByIdForUpdate(orgId)).thenReturn(Optional.of(Organization.builder().id(orgId).status("ACTIVE").build()));
+        when(organizationMemberRepository.findByOrganizationIdAndUserId(orgId, userId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> orgMembershipService.removeMemberAsAdmin(orgId, userId))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("không thuộc tổ chức");
+    }
+
+    @Test
     void leavePreservesPurchasedPersonalPremium() {
         UUID orgId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
