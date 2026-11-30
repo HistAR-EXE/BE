@@ -229,6 +229,21 @@ class AdminTrashServiceTest {
     }
 
     @Test
+    void livingWorldQuestsCannotBeTrashedOrPurged() {
+        UUID q3 = com.histar.be.quest.narrative.WorldProofRules.STRUCTURE_QUEST;
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.softDeleteQuest(q3, UUID.randomUUID(),
+                        new AdminDeleteRequest("Khác", "Kịch bản nội bộ, không dùng", 1L, null)))
+                .isInstanceOf(com.histar.be.common.exception.BusinessRuleException.class)
+                .hasMessageContaining("Living World");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.purge("QUEST", q3, UUID.randomUUID(),
+                        new AdminPurgeRequest(1L, "Xóa vĩnh viễn kiểm thử", "purge-q3")))
+                .isInstanceOf(com.histar.be.common.exception.BusinessRuleException.class)
+                .hasMessageContaining("Living World");
+        verify(quests, org.mockito.Mockito.never()).delete(any(Quest.class));
+    }
+
+    @Test
     void purgeQuestRemovesItsPilotWithAllChildRows() {
         UUID questId = UUID.randomUUID();
         UUID pilotId = UUID.randomUUID();

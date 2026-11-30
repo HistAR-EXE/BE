@@ -179,6 +179,7 @@ public class AdminTrashService {
 
     @Transactional
     public void softDeleteQuest(UUID questId, UUID actorId, AdminDeleteRequest request) {
+        requireNotLivingWorldQuest(questId);
         String reason = normalizeReason(request);
         var quest = lockQuestWithParent(questId, false);
         if (quest.getDeletedAt() != null) {
@@ -403,7 +404,16 @@ public class AdminTrashService {
         }
     }
 
+    /** The six Living World quest definitions back the 3D world; removing one breaks every world session. */
+    private static void requireNotLivingWorldQuest(UUID questId) {
+        if (com.histar.be.quest.narrative.WorldProofRules.internalQuest(questId)) {
+            throw new BusinessRuleException(
+                    "Đây là nhiệm vụ nội bộ của Living World (Q1–Q6). Xóa nó sẽ làm hỏng thế giới 3D nên không được phép.");
+        }
+    }
+
     private void purgeQuest(UUID id, UUID actorId, Long rowVersion, String reason, String idempotencyKey) {
+        requireNotLivingWorldQuest(id);
         Quest quest = quests.findIncludingDeletedByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Quest not found: " + id));
         requireSoftDeleted(quest.getDeletedAt());
