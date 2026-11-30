@@ -64,4 +64,36 @@ class B2b2cInquiryAdminCreateTest {
         verify(audit).append(auditCaptor.capture());
         assertThat(auditCaptor.getValue().action()).isEqualTo("CREATED");
     }
+
+    @Test
+    void deleteAsAdminRemovesLeadAndAuditsWithoutContactDetails() {
+        UUID actor = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        HeritageDigitizationInquiry inquiry = new HeritageDigitizationInquiry();
+        inquiry.setId(id);
+        inquiry.setSiteName("tỵt");
+        inquiry.setContactEmail("someone@example.com");
+        inquiry.setStatus("NEW");
+        when(currentUser.getUserId()).thenReturn(Optional.of(actor));
+        when(repository.findById(id)).thenReturn(Optional.of(inquiry));
+
+        service.deleteAsAdmin(id);
+
+        verify(repository).delete(inquiry);
+        ArgumentCaptor<AdminAuditCommand> auditCaptor = ArgumentCaptor.forClass(AdminAuditCommand.class);
+        verify(audit).append(auditCaptor.capture());
+        assertThat(auditCaptor.getValue().action()).isEqualTo("INQUIRY_DELETED");
+        assertThat(auditCaptor.getValue().toString()).doesNotContain("someone@example.com");
+    }
+
+    @Test
+    void deleteAsAdminRejectsUnknownLead() {
+        UUID id = UUID.randomUUID();
+        when(currentUser.getUserId()).thenReturn(Optional.of(UUID.randomUUID()));
+        when(repository.findById(id)).thenReturn(Optional.empty());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.deleteAsAdmin(id))
+                .isInstanceOf(com.histar.be.common.exception.ResourceNotFoundException.class);
+        org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).delete(any(HeritageDigitizationInquiry.class));
+    }
 }

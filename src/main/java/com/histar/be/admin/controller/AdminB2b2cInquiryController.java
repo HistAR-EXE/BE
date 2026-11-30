@@ -11,6 +11,7 @@ import java.time.Instant;
 import org.springframework.web.bind.annotation.RequestParam;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -52,5 +53,12 @@ public class AdminB2b2cInquiryController {
     public ApiResponse<B2b2cInquiryItem> updateStatus(
             @PathVariable UUID id, @RequestBody @Valid B2b2cInquiryStatusUpdateRequest request) {
         return ApiResponse.ok(b2b2cInquiryService.updateStatus(id, request.status(), request.adminNotes()));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<Void> delete(@PathVariable UUID id) {
+        b2b2cInquiryService.deleteAsAdmin(id);
+        return ApiResponse.ok(null);
     }
 }

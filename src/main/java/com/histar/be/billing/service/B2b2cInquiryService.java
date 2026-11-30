@@ -222,6 +222,30 @@ public class B2b2cInquiryService {
         return toItem(saved);
     }
 
+    /** Admin removes a lead permanently (test entries, spam, duplicates). Audited without contact details. */
+    @Transactional
+    public void deleteAsAdmin(UUID id) {
+        UUID actorId = currentUser.getUserId().orElseThrow(() -> new AuthException("Unauthorized"));
+        HeritageDigitizationInquiry inquiry = repository
+                .findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Inquiry not found: " + id));
+        String siteName = inquiry.getSiteName();
+        String status = inquiry.getStatus();
+        repository.delete(inquiry);
+        audit.append(new AdminAuditCommand(
+                actorId,
+                "B2B2C_INQUIRY",
+                id,
+                "INQUIRY_DELETED",
+                null,
+                null,
+                "Admin xoá yêu cầu tư vấn",
+                null,
+                Map.of(
+                        "siteName", siteName == null ? "" : siteName,
+                        "status", status == null ? "" : status)));
+    }
+
     private boolean isHoneypotFilled(B2b2cInquiryRequest request) {
         return isNonBlank(request.website()) || isNonBlank(request.companyUrl());
     }
