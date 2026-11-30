@@ -229,6 +229,37 @@ class AdminTrashServiceTest {
     }
 
     @Test
+    void purgeQuestRemovesItsPilotWithAllChildRows() {
+        UUID questId = UUID.randomUUID();
+        UUID pilotId = UUID.randomUUID();
+        Quest quest = Quest.builder().id(questId).title("INTERNAL - Q2").build();
+        quest.setRowVersion(3L);
+        quest.setDeletedAt(java.time.Instant.now());
+        when(quests.findIncludingDeletedByIdForUpdate(questId)).thenReturn(Optional.of(quest));
+        when(quests.findByUnlockAfterQuestIdAndDeletedAtIsNull(questId)).thenReturn(List.of());
+        when(investigations.findByQuestIdAndEnabledTrue(questId)).thenReturn(Optional.empty());
+        when(campaigns.countByQuestIdAndEnabledTrueAndStartsAtLessThanEqualAndEndsAtGreaterThan(
+                        org.mockito.ArgumentMatchers.eq(questId), any(), any()))
+                .thenReturn(0L);
+        when(assignments.countByQuestIdAndDueAtIsNull(questId)).thenReturn(0L);
+        when(assignments.countByQuestIdAndDueAtGreaterThanEqual(org.mockito.ArgumentMatchers.eq(questId), any()))
+                .thenReturn(0L);
+        when(studyGroups.countByQuestIdAndExpiresAtGreaterThan(org.mockito.ArgumentMatchers.eq(questId), any()))
+                .thenReturn(0L);
+        when(quests.findByUnlockAfterQuestId(questId)).thenReturn(List.of());
+        com.histar.be.quest.narrative.entity.NarrativeInvestigation pilot =
+                com.histar.be.quest.narrative.entity.NarrativeInvestigation.builder().id(pilotId).questId(questId).build();
+        when(investigations.findByQuestId(questId)).thenReturn(Optional.of(pilot));
+
+        service.purge("QUEST", questId, UUID.randomUUID(),
+                new AdminPurgeRequest(3L, "Xóa pilot nội bộ khỏi production", "purge-pilot"));
+
+        verify(investigations).purgeWithChildren(pilotId);
+        verify(investigations, org.mockito.Mockito.never()).delete(any(com.histar.be.quest.narrative.entity.NarrativeInvestigation.class));
+        verify(quests).delete(quest);
+    }
+
+    @Test
     void purgeRefusesActiveNotSoftDeleted() {
         UUID questId = UUID.randomUUID();
         Quest quest = Quest.builder().id(questId).title("Live").build();

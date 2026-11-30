@@ -434,7 +434,7 @@ public class AdminTrashService {
                 child.setUnlockAfterQuestId(null);
                 quests.save(child);
             }
-            investigations.findByQuestId(id).ifPresent(investigations::delete);
+            investigations.findByQuestId(id).ifPresent(pilot -> investigations.purgeWithChildren(pilot.getId()));
             quests.delete(quest);
             quests.flush();
         } catch (DataIntegrityViolationException exception) {
