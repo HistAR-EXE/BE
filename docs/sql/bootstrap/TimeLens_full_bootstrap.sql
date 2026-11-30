@@ -1,5 +1,5 @@
--- HistAR full local bootstrap SQL
--- Generated from schema, seed manifest, and Flyway migrations through V115.
+﻿-- HistAR full local bootstrap SQL
+-- Generated from schema, seed manifest, and Flyway migrations through V117.
 -- Run only on a new, empty local database with psql -v ON_ERROR_STOP=1 -f.
 -- Do not run against shared, staging, or production databases.
 \set ON_ERROR_STOP on
@@ -11071,6 +11071,41 @@ CREATE TABLE IF NOT EXISTS feedback_invitations (
 
 -- END migration: V115__feedback_invitations.sql
 COMMIT;
+BEGIN;
+
+-- ============================================================================
+-- BEGIN migration: V117__strip_bucket_from_r2_media_urls.sql
+-- Source: D:\FPT\SU26\EXE101\HistAR\BE\src\main\resources\db\migration\V117__strip_bucket_from_r2_media_urls.sql
+-- ============================================================================
+-- The R2 custom domains (media.timelens.asia -> histar-media,
+-- demo-media.timelens.asia -> histar-demo-media) are bound to one bucket and
+-- serve objects at {host}/{key}. Uploads used to store path-style URLs
+-- ({host}/{bucket}/{key}), which return 404 there: broken avatars, creations
+-- and panoramas. Rewrite only URLs with that exact host + bucket prefix.
+-- (V116 is reserved by the QA-only migration in src/qa/db/migration.)
+
+UPDATE profiles
+SET avatar_url = regexp_replace(avatar_url, '^(https://(demo-)?media\.timelens\.asia)/histar-(demo-)?media/', '\1/')
+WHERE avatar_url ~ '^https://(demo-)?media\.timelens\.asia/histar-(demo-)?media/';
+
+UPDATE user_creations
+SET output_url = regexp_replace(output_url, '^(https://(demo-)?media\.timelens\.asia)/histar-(demo-)?media/', '\1/')
+WHERE output_url ~ '^https://(demo-)?media\.timelens\.asia/histar-(demo-)?media/';
+
+UPDATE panoramas
+SET image_url = regexp_replace(image_url, '^(https://(demo-)?media\.timelens\.asia)/histar-(demo-)?media/', '\1/')
+WHERE image_url ~ '^https://(demo-)?media\.timelens\.asia/histar-(demo-)?media/';
+
+UPDATE media_transcode_jobs
+SET input_url = regexp_replace(input_url, '^(https://(demo-)?media\.timelens\.asia)/histar-(demo-)?media/', '\1/')
+WHERE input_url ~ '^https://(demo-)?media\.timelens\.asia/histar-(demo-)?media/';
+
+UPDATE media_transcode_jobs
+SET output_url = regexp_replace(output_url, '^(https://(demo-)?media\.timelens\.asia)/histar-(demo-)?media/', '\1/')
+WHERE output_url ~ '^https://(demo-)?media\.timelens\.asia/histar-(demo-)?media/';
+
+-- END migration: V117__strip_bucket_from_r2_media_urls.sql
+COMMIT;
 
 -- ============================================================================
 -- BEGIN seed: 2026-10-15_admin_dashboard_revenue_demo.sql
@@ -11242,7 +11277,7 @@ COMMIT;
 -- END seed: 2026-10-15_admin_dashboard_revenue_demo.sql
 
 -- ============================================================================
--- Flyway baseline after full bootstrap: V115
+-- Flyway baseline after full bootstrap: V117
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS flyway_schema_history (
     installed_rank INTEGER NOT NULL,
@@ -11269,7 +11304,7 @@ INSERT INTO flyway_schema_history (
     installed_rank, version, description, type, script,
     checksum, installed_by, installed_on, execution_time, success
 ) VALUES (
-    1, '115', '<< Flyway Baseline >>', 'BASELINE', '<< Flyway Baseline >>',
+    1, '117', '<< Flyway Baseline >>', 'BASELINE', '<< Flyway Baseline >>',
     NULL, 'histar-full-bootstrap', NOW(), 0, TRUE
 );
 
