@@ -63,7 +63,8 @@ public class FeedbackController {
 
     public record AdminPage(List<Entry> items, long total) {}
 
-    public record PublishedReview(String tier, int rating, String comment, String authorName, String avatarUrl, List<String> photos) {}
+    public record PublishedReview(String tier, int rating, String comment, String authorName, String avatarUrl, List<String> photos,
+                                  List<String> topics) {}
 
     public record Moderation(boolean published) {}
 
@@ -108,6 +109,12 @@ public class FeedbackController {
 
     private static List<String> photoList(String photos) {
         return photos.isEmpty() ? List.of() : List.of(photos.split("\n"));
+    }
+
+    /** Only known topic codes leave the API, so the public card can map each one to a label. */
+    static List<String> topicList(String topics) {
+        if (topics == null || topics.isBlank()) return List.of();
+        return java.util.Arrays.stream(topics.split(",")).map(String::trim).filter(TOPICS::contains).distinct().toList();
     }
 
     private static void validatePhoto(String photo) {
@@ -178,11 +185,12 @@ public class FeedbackController {
     @GetMapping("/feedback/featured")
     public ApiResponse<List<PublishedReview>> featured() {
         return ApiResponse.ok(jdbc.query("""
-                SELECT tier, rating, comment, public_author_name, public_avatar, photos FROM experience_feedback
+                SELECT tier, rating, comment, public_author_name, public_avatar, photos, topics FROM experience_feedback
                 WHERE published AND public_consent AND (:includeDemo OR (source <> 'LOCAL_DEMO' AND user_id NOT IN (:demoUsers)))
                 ORDER BY created_at DESC, submission_id DESC LIMIT :limit
                 """, new MapSqlParameterSource("demoUsers", DEMO_USERS).addValue("includeDemo", includeDemo).addValue("limit", 100), (rs, row) ->
-                new PublishedReview(rs.getString("tier"), rs.getInt("rating"), rs.getString("comment"), rs.getString("public_author_name"), rs.getString("public_avatar"), photoList(rs.getString("photos")))));
+                new PublishedReview(rs.getString("tier"), rs.getInt("rating"), rs.getString("comment"), rs.getString("public_author_name"), rs.getString("public_avatar"), photoList(rs.getString("photos")),
+                        topicList(rs.getString("topics")))));
     }
 
     @GetMapping("/admin/feedback")
