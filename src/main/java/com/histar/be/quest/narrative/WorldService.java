@@ -64,9 +64,9 @@ public class WorldService {
      require(request.payload().get("memorial") instanceof Map<?,?>,"INVALID_MEMORIAL");
      var memorial=(Map<?,?>)request.payload().get("memorial");
      String choice=String.valueOf(memorial.get("choice")),phase=String.valueOf(memorial.get("phase"));
-     require(Set.of("FLOWERS","INCENSE","QUIET","SKIP").contains(choice),"INVALID_MEMORIAL");
+     require(Set.of("FLOWERS","FRUIT","INCENSE","QUIET","SKIP").contains(choice),"INVALID_MEMORIAL");
      require(Set.of("SELECTED","OFFERED","REFLECTING","LEFT").contains(phase),"INVALID_MEMORIAL");
-     require(!"OFFERED".equals(phase)||Set.of("FLOWERS","INCENSE").contains(choice),"INVALID_MEMORIAL");
+     require(!"OFFERED".equals(phase)||Set.of("FLOWERS","FRUIT","INCENSE").contains(choice),"INVALID_MEMORIAL");
      require(!"SKIP".equals(choice)||"LEFT".equals(phase),"INVALID_MEMORIAL");
      checkpoint.put("memorial",Map.of("choice",choice,"phase",phase));
     }
