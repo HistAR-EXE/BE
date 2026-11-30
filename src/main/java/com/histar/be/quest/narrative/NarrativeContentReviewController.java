@@ -22,6 +22,24 @@ public class NarrativeContentReviewController {
     private final NarrativePilotAdminService pilotAdminService;
     private final AdminAuditService auditService;
     private final CurrentUserAccessor currentUser;
+    private final com.histar.be.admin.trash.AdminTrashService trashService;
+    private final com.histar.be.quest.repository.QuestRepository quests;
+
+    public record NarrativePilotDeleteRequest(@jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Size(min = 10, max = 500) String reason) {}
+
+    /**
+     * Removes a pilot from the admin list by moving its quest to the Trash. Restoring the quest from
+     * the Trash brings the pilot back; an enabled pilot is refused by the Trash delete-impact check.
+     */
+    @DeleteMapping("/{questId}")
+    public ApiResponse<Void> moveToTrash(@PathVariable UUID questId, @RequestBody @Valid NarrativePilotDeleteRequest request) {
+        var quest = quests.findById(questId)
+                .orElseThrow(() -> new com.histar.be.common.exception.ResourceNotFoundException("Quest not found: " + questId));
+        trashService.softDeleteQuest(questId, actorId(),
+                new com.histar.be.admin.trash.AdminDeleteRequest("Khác", request.reason().trim(), quest.getRowVersion(), null));
+        return ApiResponse.ok("Pilot moved to trash", null);
+    }
     @GetMapping("/{questId}/reviews")
     public ApiResponse<List<NarrativeReviewResponse>> history(@PathVariable UUID questId) { return ApiResponse.ok(service.history(questId)); }
     @PostMapping("/{questId}/reviews")

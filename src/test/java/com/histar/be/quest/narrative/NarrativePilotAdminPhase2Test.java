@@ -61,6 +61,25 @@ class NarrativePilotAdminPhase2Test {
     }
 
     @Test
+    void listHidesPilotsWhoseQuestIsInTheTrash() {
+        NarrativeInvestigation trashed = NarrativeInvestigation.builder().id(UUID.randomUUID()).questId(UUID.randomUUID())
+                .version(1).graphJson(graph("start")).enabled(false).reviewStatus("DRAFT").approvedLocalesJson("[]")
+                .rolloutState(NarrativeRolloutState.NOT_RELEASED).rowVersion(0).createdAt(Instant.now()).updatedAt(Instant.now()).build();
+        Quest visible = new Quest();
+        visible.setId(parent.getQuestId());
+        visible.setTitle("Visible pilot");
+        when(investigations.findAll()).thenReturn(java.util.List.of(parent, trashed));
+        when(quests.findById(parent.getQuestId())).thenReturn(Optional.of(visible));
+        when(quests.findById(trashed.getQuestId())).thenReturn(Optional.empty());
+        when(versions.findById(v1.getId())).thenReturn(Optional.of(v1));
+
+        var page = service.list(0, 20, null, null, null, null);
+
+        assertThat(page.getItems()).extracting(NarrativePilotListResponse::questId).containsExactly(parent.getQuestId());
+        assertThat(page.getTotalItems()).isEqualTo(1);
+    }
+
+    @Test
     void rejectsCreatingASecondOpenDraft() {
         when(investigations.findForUpdateByQuestId(parent.getQuestId())).thenReturn(Optional.of(parent));
         when(versions.findByInvestigationIdAndOpenDraftTrue(parent.getId())).thenReturn(Optional.of(version(2, true, "DRAFT", 0)));

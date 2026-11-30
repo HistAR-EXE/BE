@@ -96,6 +96,8 @@ public class NarrativePilotAdminService {
     public PageResponse<NarrativePilotListResponse> list(int page, int size, String query,
             String reviewStatus, String rolloutState, String sort) {
         List<NarrativePilotListResponse> filtered = investigations.findAll().stream()
+                // A pilot whose quest is in the trash is hidden until the quest is restored.
+                .filter(parent -> quests.findById(parent.getQuestId()).isPresent())
                 .map(this::pageItem)
                 .filter(item -> query == null || query.isBlank()
                         || item.questTitle().toLowerCase(Locale.ROOT).contains(query.trim().toLowerCase(Locale.ROOT)))
