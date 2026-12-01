@@ -68,7 +68,7 @@ public class WorldService {
      require(Set.of("SELECTED","OFFERED","REFLECTING","LEFT").contains(phase),"INVALID_MEMORIAL");
      require(!"OFFERED".equals(phase)||Set.of("FLOWERS","FRUIT","INCENSE").contains(choice),"INVALID_MEMORIAL");
      require(!"SKIP".equals(choice)||"LEFT".equals(phase),"INVALID_MEMORIAL");
-     checkpoint.put("memorial",Map.of("choice",choice,"phase",phase));
+     checkpoint.put("memorial",MemorialOfferings.checkpoint(checkpoint.get("memorial"),choice,phase,memorial.get("offerings")));
     }
     Object rice=request.payload().get("rice");if(rice instanceof Number n&&n.intValue()>=0&&n.intValue()<=6)checkpoint.put("rice",n.intValue());
     if(Set.of("LEFT","RIGHT").contains(String.valueOf(request.payload().get("last"))))checkpoint.put("last",request.payload().get("last"));

@@ -195,9 +195,11 @@ class WorldCoreServiceTest {
   assertEquals(true,world.act(user,request).get("replayed"));
   send("SAVE_CHECKPOINT","S0",Map.of());
   var checkpoint=(Map<?,?>)world.state(user).get("checkpoint");
-  assertEquals(Map.of("choice","FLOWERS","phase","OFFERED"),checkpoint.get("memorial"));
+  assertEquals(Map.of("choice","FLOWERS","phase","OFFERED","offerings",List.of("FLOWERS")),checkpoint.get("memorial"));
   send("SAVE_CHECKPOINT","S5",Map.of("memorial",Map.of("choice","FRUIT","phase","OFFERED")));
-  assertEquals(Map.of("choice","FRUIT","phase","OFFERED"),((Map<?,?>)world.state(user).get("checkpoint")).get("memorial"));
+  assertEquals(Map.of("choice","FRUIT","phase","OFFERED","offerings",List.of("FLOWERS","FRUIT")),((Map<?,?>)world.state(user).get("checkpoint")).get("memorial"));
+  send("SAVE_CHECKPOINT","S5",Map.of("memorial",Map.of("choice","SKIP","phase","LEFT")));
+  assertEquals(List.of("FLOWERS","FRUIT"),((Map<?,?>)((Map<?,?>)world.state(user).get("checkpoint")).get("memorial")).get("offerings"));
   assertFalse(checkpoint.containsKey("epilogue"));
   assertTrue(((Collection<?>)world.state(user).get("facts")).isEmpty());
   assertEquals(17,profiles.findById(user).orElseThrow().getTotalPoints());
